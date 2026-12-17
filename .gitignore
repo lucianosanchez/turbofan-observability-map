@@ -1,0 +1,14 @@
+# data (downloaded and derived)
+data_source/
+data_processed/
+# outputs of the scripts (the reports of the article are in reports/)
+results/
+logs/
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+# macOS
+.DS_Store

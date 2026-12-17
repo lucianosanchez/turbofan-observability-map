@@ -1,0 +1,111 @@
+# Configuration of the study.
+#
+#  * N-CMAPSS: the nine readable public subsets (DS08d is excluded: its public
+#    HDF5 file is truncated). Each flight contributes 10 observations taken at
+#    different power levels: its samples are ranked by throttle resolver angle
+#    and split into 10 groups of equal size (takeoff included), each averaged.
+#    Training units: the first six of each subset by identifier; test units:
+#    the rest.
+#  * C-MAPSS: FD001-FD004 training files (complete run-to-failure trajectories);
+#    30 training units and up to 60 test units; RUL capped at 125 cycles.
+#  * Residuals of the gas-path signals with respect to a healthy-engine model
+#    (quadratic in the operating variables, first healthy_cycles cycles of the
+#    training units). Three seeds.
+#
+# The acceptance criteria (observability, robustness) were fixed from the
+# development reports, which use the training units only, before the test units
+# were read.
+
+name: study
+seeds: [0, 1, 2]
+bootstrap: 1000
+
+ncmapss:
+  subsets: [DS01, DS02, DS03, DS04, DS05, DS06, DS07, DS08a, DS08c]
+  sampling: power      # power | time
+  n_obs: 10
+  airborne_frac: 0.1   # only used by time sampling
+  op_vars: [alt, Mach, TRA, T2]
+  signals: [T24, T30, T48, T50, Ps30, Nf, Nc, Wf]
+  n_train: 6
+  baseline_cycles: 10   # cycles that define each unit's baseline
+  half_life: 5          # smoothing half-life (cycles)
+
+cmapss:
+  subsets: [FD001, FD002, FD003, FD004]
+  op_vars: [op1, op2, op3]
+  signals: [T24, T30, T50, P30, Ps30, Nf, Nc, phi]
+  n_train: 30
+  max_test: 60
+  rul_cap: 125
+  baseline_cycles: 30
+  half_life: 10
+
+model:
+  lam: 1.0           # ridge penalty on standardized inputs
+  folds: 6           # cross-validation folds by units
+  healthy_cycles: 10 # cycles of the training units that fit the healthy-engine model
+
+decision:
+  lead: 10           # maintenance lead time (cycles)
+  c_f: 50            # in-service failure
+  c_p: 1             # preventive action
+  c_e: 0.1           # per wasted cycle
+
+controlled:
+  # Controlled experiment: real operating histories (operating variables,
+  # cycles, RUL, onset) with synthetic gas-path signals whose sensitivity to
+  # degradation grows as exp(beta * v_std): v = altitude (op1) on the C-MAPSS
+  # FD002/FD004 histories (six discrete conditions, 30 training units), and
+  # v = throttle (TRA) on the N-CMAPSS histories (continuous operation, 6
+  # training units). beta = 0 is uniform sensitivity.
+  base: [FD002, FD004, DS01, DS02, DS03, DS04, DS05, DS06, DS07, DS08a, DS08c]
+  betas: [0, 1, 2, 3]
+  snr_end: [0.5, 2]   # pooled end-of-life drift of one observation (noise units)
+  n_channels: 4
+
+observability:
+  # Observability map: per-signal latent classes by degradation response and a
+  # post-hoc depth-2 tree on the operating context; a rule is used only if it
+  # passes a cross-fitted permutation test on the training units (gate).
+  depth: 2
+  d_min: 0.1
+  n_perm: 999
+  gate_alpha: 0.05
+  gate_perm: 199
+  alpha: 0.05
+  q: 0.05
+  snr: 0.5
+  # Acceptance criteria of the test phase, fixed from results/obs/DEVELOPMENT.md
+  # (training units only, cross-fitted tests) before running scripts/obs_test.sh.
+  # E1: beta = 0, rules before the internal validation: one-sided 95% Clopper-
+  #     Pearson lower bound of the rejection rate <= alpha (fixed in the code).
+  # E2: beta = 3, c = 0.5, validated rules: rejection rate >= power_min
+  #     (development: 7/8 on the C-MAPSS histories, 30/35 on the N-CMAPSS ones).
+  power_min: 0.7
+  # E3: the 13 pairs rejected after Benjamini-Hochberg in development; at least
+  #     declared_min of them confirmed on the test units (BH over all pairs).
+  declared: [DS01:T24, DS01:T30, DS02:T24, DS03:T24, DS04:T30, DS05:T24,
+             FD002:T24, FD002:T50, FD002:P30, FD002:Ps30, FD002:phi,
+             FD004:T24, FD004:Ps30]
+  declared_min: 7
+  delta: 1.0            # P1: non-inferiority margin (cycles)
+  cmapss_subsets: [FD002, FD004]
+
+robustness:
+  # Robustness phase (scripts/rob_dev.sh, scripts/rob_test.sh): real-noise
+  # experiments (residuals of the first n_channels real signals, detrended within
+  # every unit and stratum, plus c s_beta(o) D), a varying-coefficient tree
+  # fitted directly, maps on corrected parameters, other shapes of D, and a
+  # 1-D convolutional network (average of five) with and without the map.
+  betas: [0, 3]
+  n_channels: 4
+  snr: 0.5
+  # Criteria fixed from results/rob/DEVELOPMENT.md (training units only):
+  # R1: beta = 0, real noise, validated rules over all channels: one-sided 95%
+  #     Clopper-Pearson lower bound of the rejection rate <= alpha (development:
+  #     1/88; before the internal validation, 8/88, reported as description).
+  # R2: beta = 3, c = 0.5, real noise, validated rules: rejection rate >= power_min
+  #     (development: 37/44).
+  # P2: convolutional network with the map vs without, margin observability.delta.
+  power_min: 0.7
