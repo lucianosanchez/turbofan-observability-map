@@ -61,7 +61,7 @@ convolutional networks (`prognosis.py`).
 | `opctx/robstudy.py` | robustness phase: real-noise experiments (R1, R2), direct tree, corrected parameters, other shapes of D, convolutional network (P2) |
 | `opctx/data/` | reading of C-MAPSS and N-CMAPSS, sampling by power level, controlled experiments |
 | `configs/study.yaml` | every parameter of the study and the acceptance criteria |
-| `scripts/` | download, and the phases of the study |
+| `scripts/` | download, the phases of the study, and the figures (`figures.py`) |
 | `reports/` | the reports from which the article was written |
 | `tests/` | data-free tests |
 
@@ -127,7 +127,15 @@ bash scripts/rob_dev.sh     # robustness, training units -> results/rob/DEVELOPM
 bash scripts/rob_test.sh    # robustness, test units     -> results/rob/TEST.md
 ```
 
-To run every phase in that order, use `bash scripts/reproduce.sh`. Every script
+The figures of the article are drawn from those outputs, with no new
+computation:
+
+```bash
+python scripts/figures.py             # -> results/figures/fig-map.pdf, fig-calibration.pdf
+python scripts/figures.py --lang es   # the same, with labels in Spanish
+```
+
+To run every phase in that order, figures included, use `bash scripts/reproduce.sh`. Every script
 accepts `[CONFIG] [JOBS]`; the development scripts also accept `resume`. Each
 script runs the subsets and seeds in parallel processes (`JOBS`, by default
 the number of cores). On the multi-core desktop computer where it was run, the
@@ -143,6 +151,7 @@ proportionally longer.
 | Readable rules of every signal (training units) | `reports/obs/DEVELOPMENT.md`, section "Rules" |
 | R1, R2 (real noise), direct tree, corrected parameters, D^0.5 and D², P2 (convolutional network) | `reports/rob/TEST.md` |
 | Development and fixing of the criteria | `reports/obs/DEVELOPMENT.md`, `reports/rob/DEVELOPMENT.md` |
+| Map of the confirmed rules by operating condition and by throttle angle; calibration and power against β | `scripts/figures.py` (`fig-map.pdf`, `fig-calibration.pdf`) |
 
 A new run writes the same reports to `results/`. On another platform, the
 numbers can differ in the last decimals (floating-point rounding of the linear
