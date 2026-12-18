@@ -1,4 +1,4 @@
-##Which gas-path measurements reveal turbofan degradation,
+## Which gas-path measurements reveal turbofan degradation,
 andi under what operating conditions?
 
 **Code and configuration**
