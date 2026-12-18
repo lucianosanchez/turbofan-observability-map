@@ -1,19 +1,30 @@
-# Where each sensor of a turbofan engine reveals degradation
+Which gas-path measurements reveal turbofan degradation,
+andunderwhat operating conditions?
 
-Code and configuration that reproduce, from the public NASA data sets, every
-result of the article by L. Sánchez and C. Nespolino submitted to *Safety
-Science and Technology*.
+Code and configuration 
 
-How strongly a gas-path signal of a turbofan engine responds to degradation
-depends on the operating point. Mixing periods of operation in which a signal
-responds strongly with periods in which it barely responds dilutes its drift.
-For every monitored signal, this code builds a readable rule, in physical
-units, that says in which region of the operating context the signal responds
-more strongly to degradation (for example, "fuel flow to static pressure ratio:
-sensitivity 2.7 times higher at altitudes up to 20 kft"). The rule is validated
-on engines that were not used to build it.
+The remaining useful life of an engine is estimated from the drift of gas-path
+variables (signals) as the engine degrades. For the same degradation, a signal
+drifts clearly under some operating conditions and barely under others, so
+only part of the observations of an engine carry the evidence. This code
+implements a learning algorithm that finds, for every signal, the operating
+conditions under which it responds most strongly to degradation, and returns
+them as a readable rule on the operating variables, in physical units (for
+example, "fuel flow to static pressure ratio: sensitivity 2.7 times higher at
+sea level and at 10 kft than at higher altitudes"). A rule is accepted only if
+it holds on engines that were not used to learn it.
 
-## Method
+The algorithm combines two ideas from machine learning. *Outcome-guided
+clustering*: in run-to-failure records, the periods of operation of each signal
+are clustered by how strongly the signal responded to the degradation, as
+survival clustering groups patients by their survival. *Amortized inference*:
+since degradation is not known for an engine in service, a model that sees
+only the operating variables is trained to reproduce the clusters, and it is
+kept simple enough to be read as a rule. The algorithm applies to any engine for
+which run-to-failure records and operating variables are available; the NASA
+benchmarks are the test bed.
+
+## Algorithm
 
 For every signal:
 
@@ -22,13 +33,13 @@ For every signal:
    subtracted from the signal. The residuals are scaled by their standard
    deviation in the healthy period. D is the degradation level: 0 before the
    reference onset of degradation, rising linearly to 1 at failure.
-2. **Latent classes by degradation response.** The degraded periods of the
-   training units are grouped into two classes by how their residual responds
-   to D (classification EM for a mixture of regressions through the origin),
-   not by their operating context.
-3. **Rule.** A depth-2 decision tree on the operating context, never on the
-   signals, predicts the more sensitive class. Its leaves, merged into two
-   groups, give the readable rule.
+2. **Outcome-guided clustering (latent classes by degradation response).** The
+   degraded periods of the training units are clustered into two classes by
+   how their residual responds to D (classification EM for a mixture of
+   regressions through the origin), not by their operating context.
+3. **Amortized rule.** A depth-2 decision tree on the operating context, never
+   on the signals, is trained to reproduce the more sensitive class. Its
+   leaves, merged into two groups, give the readable rule.
 4. **Internal validation.** The rule is kept only if it passes a cross-fitted
    permutation test on the training units. A signal that fails keeps a single
    group.
