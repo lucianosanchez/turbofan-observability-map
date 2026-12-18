@@ -1,5 +1,4 @@
-## Which gas-path measurements reveal turbofan degradation,
-andi under what operating conditions?
+## Which gas-path measurements reveal turbofan degradation, and under what operating conditions?
 
 **Code and configuration**
 
@@ -169,7 +168,3 @@ numbers can differ in the last decimals (floating-point rounding of the linear
 algebra libraries), and the convolutional networks by a few hundredths of a
 cycle (PyTorch is not bit-reproducible across platforms). The permutation tests
 use fixed seeds.
-
-## License
-
-MIT (see `LICENSE`).
