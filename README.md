@@ -1,7 +1,7 @@
-Which gas-path measurements reveal turbofan degradation,
-andunderwhat operating conditions?
+**Which gas-path measurements reveal turbofan degradation,
+andi under what operating conditions?**
 
-Code and configuration 
+*Code and configuration* 
 
 The remaining useful life of an engine is estimated from the drift of gas-path
 variables (signals) as the engine degrades. For the same degradation, a signal
