@@ -1,4 +1,4 @@
-"""Robustness phase of the observability study.
+"""Robustness analyses of the observability study.
 
 1. Real-noise experiments: the residuals of four real signals, detrended
    within every unit and stratum (known operating condition in C-MAPSS,
@@ -27,7 +27,6 @@ from pathlib import Path
 
 import numpy as np
 
-from . import maintenance as MNT
 from . import residuals as RES
 from . import observability as OB
 from . import obsstudy as OS
@@ -210,7 +209,7 @@ def _crossfit_units(cfg, name, units, variant):
     for held in folds:
         inner = [u for i, u in enumerate(units) if i not in set(held)]
         Mi, _ = map_variant(cfg, name, inner, variant)
-        Ph = M.prepare([units[i] for i in held])
+        Ph = Mi.prepare([units[i] for i in held])
         for j in range(p):
             for i, g in zip(held, Mi.groups(Ph, j)):
                 G[j][i] = g
@@ -270,17 +269,13 @@ def rob_fit(cfg, name, seed):
     b = S.bench(cfg, name)
     per_unit = defaultdict(dict)
     for meth, use in (("cnn", False), ("cnn_obs", True)):
-        mod = PR.ConvNet(M, use, b.half_life, seed).fit(train)
-        oof = [None] * len(train)
+        obj[meth] = PR.ConvNet(M, use, b.half_life, seed).fit(train)
         for held, Mf in zip(folds, fold_maps):
             tr = [u for i, u in enumerate(train) if i not in set(held)]
             f = PR.ConvNet(Mf, use, b.half_life, seed).fit(tr)
             for i, pr in zip(held, f.predict([train[i] for i in held])):
-                oof[i] = pr
                 u = train[i]
                 per_unit[u.unit][meth] = RES.post_mae(pr, u.rul, PR._post(u))
-        mod.oof = oof
-        obj[meth] = mod
     out["nested"] = {"per_unit": per_unit}
     return {"models": obj, "summary": out}
 
@@ -329,16 +324,10 @@ def rob_evaluate(cfg, name, seed, fit):
         for k in [x for x in out if x.startswith("validation_")]:
             for v in out[k]:
                 v["signal"] = sn[v["j"]]
-    dc = cfg.decision
-    args = (dc.lead, dc.c_f, dc.c_p, dc.c_e)
     records = {u.unit: {"unit": u.unit} for u in test}
     for meth in ("cnn", "cnn_obs"):
-        f = fit["models"][meth]
-        theta = MNT.calibrate_theta(f.oof, [u.rul for u in train], *args)
-        for u, p in zip(test, f.predict(test)):
-            cost, fail, waste = MNT.unit_cost(p, u.rul, theta, *args)
-            records[u.unit][meth] = {"post_mae": RES.post_mae(p, u.rul, PR._post(u)),
-                                     "fail": float(fail), "waste": waste, "cost": cost}
+        for u, p in zip(test, fit["models"][meth].predict(test)):
+            records[u.unit][meth] = {"post_mae": RES.post_mae(p, u.rul, PR._post(u))}
     out["units"] = list(records.values())
     return out
 
@@ -366,7 +355,7 @@ def _rate_all(ts):
 
 def dev_report(cfg):
     recs = _load(cfg, "fits")
-    L = ["# Robustness phase: development report (training units only)", ""]
+    L = ["# Robustness analyses: development report (training units only)", ""]
     L += ["## Real-noise experiments: cross-fitted rejection rates at 5%", "",
           "| bank | c | beta | latent, no gate (rules) | latent (all channels) | direct (all channels) |",
           "|---|---|---|---|---|---|"]
@@ -416,7 +405,7 @@ def test_report(cfg):
     R = cfg.robustness
     a = cfg.observability.alpha
     out = {}
-    L = ["# Robustness phase: test report", "",
+    L = ["# Robustness analyses: test report", "",
          "Criteria fixed from results/rob/DEVELOPMENT.md (configs/study.yaml, robustness).", ""]
     agg = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for r in recs:
@@ -452,7 +441,7 @@ def test_report(cfg):
     L += ["", f"R1 (beta = 0, validated rules, all channels): {k0}/{n0}, "
               f"lower CP bound {OS._cp_lower(k0, n0):.3f} <= {a}: **{r1}**",
           f"Descriptive: rules before the internal validation, beta = 0: {kr}/{nr} "
-          f"(95% CP {OS._cp_lower(kr, nr):.3f}-{OS._cp_upper(kr, nr):.3f})",
+          f"(90% CP {OS._cp_lower(kr, nr):.3f}-{OS._cp_upper(kr, nr):.3f})",
           f"R2 (power, beta = 3, c = {R.snr:g}, validated rules): {k3}/{n3} >= {R.power_min}: **{r2}**", ""]
     # public benchmarks: direct tree, corrected parameters, other shapes of D
     real = [r for r in recs if not is_rn(r["subset"]) and r["seed"] == cfg.seeds[0]]

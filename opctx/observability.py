@@ -378,7 +378,7 @@ def fit_map(units, healthy, healthy_cycles, baseline_cycles, K=2, depth=2, d_min
             inner = [u for i, u in enumerate(units) if i not in set(held)]
             Mi, _ = fit_map(inner, healthy, healthy_cycles, baseline_cycles, K, depth, d_min, seed,
                             builder=builder, transform=transform)
-            Ph = M.prepare([units[i] for i in held])
+            Ph = Mi.prepare([units[i] for i in held])
             if transform is not None:
                 Ph = transform(Ph)
             for j in range(len(M.rules)):

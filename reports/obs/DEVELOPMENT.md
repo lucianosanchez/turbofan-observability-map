@@ -4,21 +4,21 @@ Cross-fitted permutation test: every held-out unit is grouped by the rule learne
 
 ## Controlled experiments: rejection rate at alpha = 0.05
 
-| bank | c | beta | rejected / tests | rate | 95% CP interval |
+| bank | c | beta | rejected / tests | rate | 90% CP interval |
 |---|---|---|---|---|---|
-| C-MAPSS | 0.5 | 0 | 0/1 | 0.00 | [0.00, 0.95] |
+| C-MAPSS | 0.5 | 0 | 0/3 | 0.00 | [0.00, 0.63] |
 | C-MAPSS | 0.5 | 1 | 7/8 | 0.88 | [0.53, 0.99] |
 | C-MAPSS | 0.5 | 2 | 7/8 | 0.88 | [0.53, 0.99] |
-| C-MAPSS | 0.5 | 3 | 7/8 | 0.88 | [0.53, 0.99] |
-| C-MAPSS | 2 | 0 | 0/2 | 0.00 | [0.00, 0.78] |
+| C-MAPSS | 0.5 | 3 | 8/8 | 1.00 | [0.69, 1.00] |
+| C-MAPSS | 2 | 0 | 0/1 | 0.00 | [0.00, 0.95] |
 | C-MAPSS | 2 | 1 | 8/8 | 1.00 | [0.69, 1.00] |
 | C-MAPSS | 2 | 2 | 8/8 | 1.00 | [0.69, 1.00] |
 | C-MAPSS | 2 | 3 | 8/8 | 1.00 | [0.69, 1.00] |
-| N-CMAPSS | 0.5 | 0 | 2/16 | 0.12 | [0.02, 0.34] |
-| N-CMAPSS | 0.5 | 1 | 18/32 | 0.56 | [0.40, 0.71] |
-| N-CMAPSS | 0.5 | 2 | 31/35 | 0.89 | [0.76, 0.96] |
-| N-CMAPSS | 0.5 | 3 | 30/35 | 0.86 | [0.72, 0.94] |
-| N-CMAPSS | 2 | 0 | 0/13 | 0.00 | [0.00, 0.21] |
+| N-CMAPSS | 0.5 | 0 | 2/18 | 0.11 | [0.02, 0.31] |
+| N-CMAPSS | 0.5 | 1 | 18/28 | 0.64 | [0.47, 0.79] |
+| N-CMAPSS | 0.5 | 2 | 30/35 | 0.86 | [0.72, 0.94] |
+| N-CMAPSS | 0.5 | 3 | 31/35 | 0.89 | [0.76, 0.96] |
+| N-CMAPSS | 2 | 0 | 1/11 | 0.09 | [0.00, 0.36] |
 | N-CMAPSS | 2 | 1 | 36/36 | 1.00 | [0.92, 1.00] |
 | N-CMAPSS | 2 | 2 | 36/36 | 1.00 | [0.92, 1.00] |
 | N-CMAPSS | 2 | 3 | 36/36 | 1.00 | [0.92, 1.00] |
@@ -29,23 +29,23 @@ Cross-fitted permutation test: every held-out unit is grouped by the rule learne
 |---|---|---|---|---|
 | DS01 | T24 | 0.001 | 0.03 | * |
 | DS01 | T30 | 0.001 | 0.19 | * |
-| DS01 | T48 | 0.176 | 0.00 |  |
-| DS01 | T50 | -- | 0.00 |  |
+| DS01 | T48 | 0.235 | 0.06 |  |
+| DS01 | T50 | 0.768 | -0.00 |  |
 | DS01 | Ps30 | -- | 0.00 |  |
 | DS01 | Nf | -- | 0.00 |  |
-| DS01 | Nc | 0.685 | 0.10 |  |
+| DS01 | Nc | 0.722 | 0.10 |  |
 | DS01 | Wf | -- | 0.00 |  |
 | DS02 | T24 | 0.001 | 0.08 | * |
 | DS02 | T30 | -- | 0.00 |  |
-| DS02 | T48 | 0.887 | -0.00 |  |
-| DS02 | T50 | -- | 0.00 |  |
+| DS02 | T48 | -- | 0.00 |  |
+| DS02 | T50 | 0.267 | 0.02 |  |
 | DS02 | Ps30 | -- | 0.00 |  |
-| DS02 | Nf | -- | 0.00 |  |
-| DS02 | Nc | 0.893 | -0.00 |  |
-| DS02 | Wf | 0.913 | 0.00 |  |
+| DS02 | Nf | 0.725 | 0.00 |  |
+| DS02 | Nc | 0.894 | -0.00 |  |
+| DS02 | Wf | -- | 0.00 |  |
 | DS03 | T24 | 0.001 | 0.07 | * |
 | DS03 | T30 | 0.315 | 0.13 |  |
-| DS03 | T48 | 0.109 | 0.00 |  |
+| DS03 | T48 | 0.162 | 0.00 |  |
 | DS03 | T50 | 0.744 | 0.00 |  |
 | DS03 | Ps30 | -- | 0.00 |  |
 | DS03 | Nf | -- | 0.00 |  |
@@ -55,65 +55,65 @@ Cross-fitted permutation test: every held-out unit is grouped by the rule learne
 | DS04 | T30 | 0.002 | 0.00 | * |
 | DS04 | T48 | -- | 0.00 |  |
 | DS04 | T50 | 0.985 | 0.06 |  |
-| DS04 | Ps30 | 0.883 | 0.00 |  |
+| DS04 | Ps30 | 0.909 | 0.00 |  |
 | DS04 | Nf | -- | 0.00 |  |
-| DS04 | Nc | 1.000 | 0.01 |  |
+| DS04 | Nc | 0.001 | 0.05 | * |
 | DS04 | Wf | 0.743 | 0.00 |  |
 | DS05 | T24 | 0.001 | 0.22 | * |
-| DS05 | T30 | -- | 0.00 |  |
-| DS05 | T48 | 0.088 | 0.00 |  |
+| DS05 | T30 | 0.070 | 0.01 |  |
+| DS05 | T48 | -- | 0.00 |  |
 | DS05 | T50 | -- | 0.00 |  |
 | DS05 | Ps30 | -- | 0.00 |  |
 | DS05 | Nf | -- | 0.00 |  |
 | DS05 | Nc | -- | 0.00 |  |
-| DS05 | Wf | -- | 0.00 |  |
+| DS05 | Wf | 0.273 | 0.00 |  |
 | DS06 | T24 | 0.860 | 0.13 |  |
 | DS06 | T30 | 0.794 | -0.00 |  |
-| DS06 | T48 | 0.068 | 0.00 |  |
-| DS06 | T50 | 0.860 | -0.00 |  |
+| DS06 | T48 | 0.006 | 0.01 | * |
+| DS06 | T50 | 0.001 | 0.00 | * |
 | DS06 | Ps30 | -- | 0.00 |  |
 | DS06 | Nf | -- | 0.00 |  |
-| DS06 | Nc | 0.233 | 0.01 |  |
+| DS06 | Nc | -- | 0.00 |  |
 | DS06 | Wf | -- | 0.00 |  |
-| DS07 | T24 | -- | 0.00 |  |
+| DS07 | T24 | 0.429 | 0.02 |  |
 | DS07 | T30 | -- | 0.00 |  |
-| DS07 | T48 | 0.672 | 0.02 |  |
-| DS07 | T50 | 0.372 | 0.03 |  |
+| DS07 | T48 | 0.656 | 0.02 |  |
+| DS07 | T50 | 0.364 | 0.03 |  |
 | DS07 | Ps30 | -- | 0.00 |  |
-| DS07 | Nf | 0.346 | 0.00 |  |
-| DS07 | Nc | 0.393 | 0.07 |  |
+| DS07 | Nf | 0.794 | -0.00 |  |
+| DS07 | Nc | 0.636 | 0.04 |  |
 | DS07 | Wf | -- | 0.00 |  |
-| DS08a | T24 | -- | 0.00 |  |
-| DS08a | T30 | 0.792 | 0.00 |  |
-| DS08a | T48 | 0.975 | -0.00 |  |
+| DS08a | T24 | 0.581 | 0.00 |  |
+| DS08a | T30 | -- | 0.00 |  |
+| DS08a | T48 | 0.811 | -0.00 |  |
 | DS08a | T50 | 0.878 | -0.00 |  |
 | DS08a | Ps30 | -- | 0.00 |  |
 | DS08a | Nf | -- | 0.00 |  |
 | DS08a | Nc | 0.835 | 0.07 |  |
 | DS08a | Wf | -- | 0.00 |  |
-| DS08c | T24 | -- | 0.00 |  |
-| DS08c | T30 | 0.501 | 0.03 |  |
-| DS08c | T48 | 0.671 | 0.33 |  |
+| DS08c | T24 | 0.529 | 0.00 |  |
+| DS08c | T30 | 0.378 | 0.02 |  |
+| DS08c | T48 | 0.701 | 0.33 |  |
 | DS08c | T50 | -- | 0.00 |  |
 | DS08c | Ps30 | -- | 0.00 |  |
 | DS08c | Nf | -- | 0.00 |  |
-| DS08c | Nc | 0.782 | 0.00 |  |
+| DS08c | Nc | 0.777 | 0.00 |  |
 | DS08c | Wf | -- | 0.00 |  |
 | FD001 | T24 | -- | 0.00 |  |
 | FD001 | T30 | -- | 0.00 |  |
-| FD001 | T50 | 0.272 | 0.00 |  |
+| FD001 | T50 | -- | 0.00 |  |
 | FD001 | P30 | -- | 0.00 |  |
 | FD001 | Ps30 | -- | 0.00 |  |
 | FD001 | Nf | -- | 0.00 |  |
-| FD001 | Nc | 0.982 | 0.01 |  |
+| FD001 | Nc | 0.987 | 0.01 |  |
 | FD001 | phi | -- | 0.00 |  |
 | FD002 | T24 | 0.001 | 0.06 | * |
-| FD002 | T30 | 0.783 | 0.00 |  |
-| FD002 | T50 | 0.005 | 0.01 | * |
+| FD002 | T30 | 0.088 | 0.00 |  |
+| FD002 | T50 | 0.001 | 0.02 | * |
 | FD002 | P30 | 0.001 | 0.19 | * |
-| FD002 | Ps30 | 0.009 | 0.01 | * |
+| FD002 | Ps30 | 0.001 | 0.01 | * |
 | FD002 | Nf | 0.118 | 0.02 |  |
-| FD002 | Nc | -- | 0.00 |  |
+| FD002 | Nc | 0.509 | 0.02 |  |
 | FD002 | phi | 0.001 | 0.27 | * |
 | FD003 | T24 | 0.297 | 0.00 |  |
 | FD003 | T30 | -- | 0.00 |  |
@@ -125,14 +125,14 @@ Cross-fitted permutation test: every held-out unit is grouped by the rule learne
 | FD003 | phi | -- | 0.00 |  |
 | FD004 | T24 | 0.001 | 0.04 | * |
 | FD004 | T30 | 0.055 | 0.02 |  |
-| FD004 | T50 | 0.624 | 0.00 |  |
+| FD004 | T50 | 0.292 | 0.00 |  |
 | FD004 | P30 | 0.821 | 0.05 |  |
 | FD004 | Ps30 | 0.010 | 0.02 | * |
-| FD004 | Nf | -- | 0.00 |  |
-| FD004 | Nc | 0.627 | 0.06 |  |
-| FD004 | phi | 1.000 | 0.00 |  |
+| FD004 | Nf | 0.375 | 0.00 |  |
+| FD004 | Nc | 0.760 | 0.00 |  |
+| FD004 | phi | 0.999 | 0.00 |  |
 
-Pairs rejected after BH: 13 of 104
+Pairs rejected after BH: 16 of 104
 
 ## Rules (all training units)
 
@@ -156,7 +156,9 @@ Pairs rejected after BH: 13 of 104
       sensitivity +7.17 (33% of periods) if (74.6 < TRA <= 81.8)
     T30: a single group, sensitivity -3.69
     T48: a single group, sensitivity +19.62
-    T50: a single group, sensitivity +21.54
+    T50:
+      sensitivity +19.79 (32% of periods) if (TRA <= 78.9 and T2 <= 484)
+      sensitivity +22.35 (68% of periods) if (TRA > 78.9 and T2 <= 484) or (T2 > 484)
     Ps30: a single group, sensitivity -0.65
     Nf: a single group, sensitivity +0.02
     Nc: a single group, sensitivity -8.60
@@ -189,7 +191,9 @@ Pairs rejected after BH: 13 of 104
     T50:
       sensitivity +0.67 (88% of periods) if (TRA <= 30.3) or (TRA > 45.9)
       sensitivity +1.37 (12% of periods) if (30.3 < TRA <= 45.9)
-    Ps30: a single group, sensitivity -0.89
+    Ps30:
+      sensitivity -0.69 (72% of periods) if (TRA <= 77.4)
+      sensitivity -1.34 (28% of periods) if (TRA > 77.4)
     Nf: a single group, sensitivity -0.04
     Nc:
       sensitivity -2.04 (79% of periods) if (TRA <= 54.4 and T2 > 505) or (TRA > 54.4)
@@ -237,7 +241,9 @@ Pairs rejected after BH: 13 of 104
       sensitivity +1.89 (27% of periods) if (56.8 < TRA <= 70.6) or (TRA > 81.1)
       sensitivity +2.10 (73% of periods) if (TRA <= 56.8) or (70.6 < TRA <= 81.1)
     T30: a single group, sensitivity +5.88
-    T48: a single group, sensitivity +13.39
+    T48:
+      sensitivity +12.32 (36% of periods) if (TRA <= 72.1 and T2 <= 499) or (TRA <= 28.8 and T2 > 499)
+      sensitivity +13.87 (64% of periods) if (TRA > 72.1 and T2 <= 499) or (TRA > 28.8 and T2 > 499)
     T50: a single group, sensitivity +15.76
     Ps30: a single group, sensitivity -0.19
     Nf: a single group, sensitivity +0.13
@@ -305,22 +311,19 @@ Pairs rejected after BH: 13 of 104
       sensitivity +2.71 (67% of periods) if (op1 <= 20) or (op1 > 42)
     T50: a single group, sensitivity +3.00
     P30: a single group, sensitivity +1.75
-    Ps30: a single group, sensitivity +3.36
+    Ps30:
+      sensitivity +3.15 (33% of periods) if (op1 <= 0.00205) or (10 < op1 <= 25)
+      sensitivity +3.44 (67% of periods) if (0.00205 < op1 <= 10) or (op1 > 25)
     Nf: a single group, sensitivity +2.04
-    Nc: a single group, sensitivity +4.63
+    Nc:
+      sensitivity +3.52 (22% of periods) if (op3 <= 80) or (op1 > 42 and op3 > 80)
+      sensitivity +4.95 (78% of periods) if (op1 <= 42 and op3 > 80)
     phi:
       sensitivity +1.30 (55% of periods) if (op1 > 22.5)
       sensitivity +2.80 (45% of periods) if (op1 <= 22.5)
 
 ## Prognosis, nested CV (post-onset MAE, unweighted mean over subsets)
 
-- C-MAPSS FD002+FD004: gbm 13.19, gbm_obs 12.95, mlp 13.42, mlp_obs 13.04, normalized 15.37, observable 15.59
-- C-MAPSS FD001+FD003: gbm 11.70, gbm_obs 11.80, mlp 12.08, mlp_obs 12.32, normalized 16.56, observable 16.61
-- N-CMAPSS: gbm 5.80, gbm_obs 5.78, mlp 8.14, mlp_obs 8.05, normalized 8.74, observable 8.88
-
-## Controlled: observable vs normalized (nested, by beta)
-
-- C-MAPSS, c=0.5: Delta(normalized - observable) b0: -0.03, b1: 0.48, b2: 1.26, b3: 1.56
-- N-CMAPSS, c=0.5: Delta(normalized - observable) b0: -0.20, b1: -0.59, b2: -0.12, b3: -0.52
-- C-MAPSS, c=2: Delta(normalized - observable) b0: -0.01, b1: -0.06, b2: -0.02, b3: -0.12
-- N-CMAPSS, c=2: Delta(normalized - observable) b0: 0.02, b1: -0.29, b2: -0.32, b3: -0.84
+- C-MAPSS FD002+FD004: gbm 13.19, gbm_obs 12.92, mlp 13.42, mlp_obs 13.06
+- C-MAPSS FD001+FD003: gbm 11.70, gbm_obs 11.82, mlp 12.08, mlp_obs 12.27
+- N-CMAPSS: gbm 5.80, gbm_obs 5.79, mlp 8.14, mlp_obs 8.09

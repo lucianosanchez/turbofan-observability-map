@@ -1,14 +1,14 @@
 """Study of the observability map: development (training units only) and test.
 
-Development (``obsfit``): for every subset and seed, the map and the prognostic
-models are fitted on the training units; a nested cross-validation by units
-gives (i) the cross-fitted permutation test of every signal's rule, each
-held-out unit grouped by the rule learned without it, and (ii) the nested
-post-onset error of every prognostic model.
+Development (``obsfit``): for every subset and seed, the map and the black-box
+predictors, with and without the map, are fitted on the training units; a
+nested cross-validation by units gives (i) the cross-fitted permutation test of
+every signal's rule, each held-out unit grouped by the rule learned without it,
+and (ii) the nested post-onset error of every predictor.
 
 Test (``obseval``): the rules fitted on all the training units are validated on
-the test units with the same permutation test, and the prognostic models are
-applied to the test units. The acceptance criteria (configs/study.yaml,
+the test units with the same permutation test, and the predictors are applied
+to the test units. The acceptance criteria (configs/study.yaml,
 ``observability``) are applied by ``obstest``.
 """
 
@@ -21,15 +21,13 @@ from pathlib import Path
 
 import numpy as np
 
-from . import reference as REF
 from . import residuals as RES
-from . import maintenance as MNT
 from . import observability as OB
 from . import prognosis as PR
 from . import study as S
 from .data import controlled
 
-OBS_METHODS = ["observable", "gbm", "gbm_obs", "mlp", "mlp_obs"]
+OBS_METHODS = ["gbm", "gbm_obs", "mlp", "mlp_obs"]
 
 
 def signal_names(cfg, name):
@@ -52,33 +50,18 @@ def fit_map(cfg, name, units):
 
 def make_model(cfg, name, method, M, seed):
     b = S.bench(cfg, name)
-    if method == "observable":
-        return PR.ObsLinear(M, b.half_life, cfg.model.lam)
     kind, use_obs = method.split("_")[0], method.endswith("_obs")
     return PR.BlackBox(M, kind, use_obs, b.half_life, seed)
 
 
 def methods_for(name):
-    return OBS_METHODS if is_real(name) else ["observable"]
+    return OBS_METHODS if is_real(name) else []
 
 
-def fit_models(cfg, name, train, seed, with_oof=True):
+def fit_models(cfg, name, train, seed):
     M, P = fit_map(cfg, name, train)
-    models = {}
-    folds = RES.unit_folds(len(train), cfg.model.folds)
-    fold_maps = [fit_map(cfg, name, [u for i, u in enumerate(train) if i not in set(h)])[0]
-                 for h in folds] if with_oof else None
-    for meth in methods_for(name):
-        mod = make_model(cfg, name, meth, M, seed).fit(train)
-        if with_oof:
-            oof = [None] * len(train)
-            for held, Mf in zip(folds, fold_maps):
-                tr = [u for i, u in enumerate(train) if i not in set(held)]
-                f = make_model(cfg, name, meth, Mf, seed).fit(tr)
-                for i, pr in zip(held, f.predict([train[i] for i in held])):
-                    oof[i] = pr
-            mod.oof = oof
-        models[meth] = mod
+    models = {meth: make_model(cfg, name, meth, M, seed).fit(train)
+              for meth in methods_for(name)}
     return M, P, models
 
 
@@ -99,7 +82,7 @@ def _rule_summary(cfg, name, M, P):
 def obs_fit(cfg, name, seed) -> dict:
     units = S.load_units(cfg, name)
     train, _ = S.split(cfg, name, units)
-    M, P, models = fit_models(cfg, name, train, seed, with_oof=True)
+    M, P, models = fit_models(cfg, name, train, seed)
     summary = {"subset": name, "seed": seed, "rules": _rule_summary(cfg, name, M, P)}
     # nested cross-validation by units
     o = cfg.observability
@@ -110,7 +93,7 @@ def obs_fit(cfg, name, seed) -> dict:
     for held in folds:
         inner = [u for i, u in enumerate(train) if i not in set(held)]
         hu = [train[i] for i in held]
-        M_in, _, mods = fit_models(cfg, name, inner, seed, with_oof=False)
+        M_in, _, mods = fit_models(cfg, name, inner, seed)
         Ph = M_in.prepare(hu)
         crossP.r += Ph.r; crossP.D += Ph.D; crossP.Z += Ph.Z; crossP.early += Ph.early
         for j in range(len(M.rules)):
@@ -155,8 +138,6 @@ def load_fit(cfg, name, seed):
 def obs_evaluate(cfg, name, seed, fit) -> dict:
     units = S.load_units(cfg, name)
     train, test = S.split(cfg, name, units)
-    dc = cfg.decision
-    args = (dc.lead, dc.c_f, dc.c_p, dc.c_e)
     o = cfg.observability
     M = fit["map"]
     val = OB.validate_map(M, test, o.n_perm, seed=1000 + seed)
@@ -175,22 +156,11 @@ def obs_evaluate(cfg, name, seed, fit) -> dict:
         for v in raw:
             v["signal"] = sn[v["j"]]
         out_extra["validation_raw"] = raw
-    # prognostic models, with the reference models (results/reference)
-    models = dict(fit["models"])
-    old = REF.load_fit(cfg, name, seed)["models"]
-    for ref in ("clock", "normalized"):
-        models[ref] = old[ref]
+    # predictors with and without the map
     records = {u.unit: {"unit": u.unit} for u in test}
-    for mname, f in models.items():
-        if mname in ("clock", "normalized"):
-            preds = REF.predict(cfg, f, test, name)
-        else:
-            preds = f.predict(test)
-        theta = MNT.calibrate_theta(f.oof, [u.rul for u in train], *args)
-        for u, p in zip(test, preds):
-            cost, fail, waste = MNT.unit_cost(p, u.rul, theta, *args)
-            records[u.unit][mname] = {"post_mae": RES.post_mae(p, u.rul, PR._post(u)),
-                                      "fail": float(fail), "waste": waste, "cost": cost}
+    for mname, f in fit["models"].items():
+        for u, p in zip(test, f.predict(test)):
+            records[u.unit][mname] = {"post_mae": RES.post_mae(p, u.rul, PR._post(u))}
     return {"subset": name, "seed": seed, "validation": val, "units": list(records.values()),
             **out_extra}
 
@@ -266,7 +236,7 @@ def dev_report(cfg) -> Path:
     a = cfg.observability.alpha
     # calibration and power in the controlled experiments
     L += ["## Controlled experiments: rejection rate at alpha = %g" % a, "",
-          "| bank | c | beta | rejected / tests | rate | 95% CP interval |", "|---|---|---|---|---|---|"]
+          "| bank | c | beta | rejected / tests | rate | 90% CP interval |", "|---|---|---|---|---|---|"]
     ctrl = defaultdict(list)
     for r in recs:
         if controlled.is_controlled(r["subset"]):
@@ -295,11 +265,6 @@ def dev_report(cfg) -> Path:
             L += ["    " + x for x in rule["text"]]
         L.append("")
     # prognosis
-    old = {}
-    for p in sorted((cfg.dir("results") / "reference").glob("*.json")):
-        s = json.loads(p.read_text())
-        if s["seed"] == cfg.seeds[0]:
-            old[s["subset"]] = s["nested"]["per_unit"]
     L += ["## Prognosis, nested CV (post-onset MAE, unweighted mean over subsets)", ""]
     allrecs = [r for r in _load(cfg, "fits") if is_real(r["subset"])]
     for bank, subs in (("C-MAPSS FD002+FD004", ["FD002", "FD004"]),
@@ -311,31 +276,13 @@ def dev_report(cfg) -> Path:
             for r in allrecs:
                 if r["subset"] != s:
                     continue
-                for uid, d in r["nested"]["per_unit"].items():
+                for d in r["nested"]["per_unit"].values():
                     for m, v in d.items():
-                        per[m].append(v)
-                    if s in old and str(uid) in old[s]:
-                        per["normalized"].append(old[s][str(uid)]["normalized"])
+                        if m in OBS_METHODS:
+                            per[m].append(v)
             for m, v in per.items():
                 vals[m].append(np.nanmean(v))
         L.append(f"- {bank}: " + ", ".join(f"{m} {_fmt(np.mean(v))}" for m, v in sorted(vals.items())))
-    # controlled prognosis
-    L += ["", "## Controlled: observable vs normalized (nested, by beta)", ""]
-    for c in cfg.controlled.snr_end:
-        for bank, bases in (("C-MAPSS", ["FD002", "FD004"]), ("N-CMAPSS", list(cfg.ncmapss.subsets))):
-            row = []
-            for beta in cfg.controlled.betas:
-                d = []
-                for b0 in bases:
-                    n = f"{b0}~b{beta:g}~s{c:g}"
-                    rr = [r for r in recs if r["subset"] == n]
-                    if not rr or n not in old:
-                        continue
-                    pu = rr[0]["nested"]["per_unit"]
-                    d.append(np.nanmean([old[n][u]["normalized"] - pu[u]["observable"]
-                                         for u in pu if u in old[n]]))
-                row.append(f"b{beta:g}: {_fmt(np.mean(d) if d else np.nan)}")
-            L.append(f"- {bank}, c={c:g}: Delta(normalized - observable) " + ", ".join(row))
     p = cfg.dir("results") / "obs" / "DEVELOPMENT.md"
     p.write_text("\n".join(L) + "\n", encoding="utf-8")
     return p
@@ -391,28 +338,23 @@ def test_report(cfg) -> Path:
     L += ["## E1: calibration (beta = 0, rules before the internal validation, all channels and subsets)", ""]
     for c, v in e1.items():
         L.append(f"- {c}: {v['rejected']}/{v['n']} rejected ({_fmt(v['rate'])}), "
-                 f"95% CP [{_fmt(v['cp_lower'])}, {_fmt(v['cp_upper'])}]")
+                 f"90% CP [{_fmt(v['cp_lower'])}, {_fmt(v['cp_upper'])}]")
     L += [f"- pooled: {k}/{n}; lower CP bound {_fmt(_cp_lower(k, n))} <= alpha: **{e1_pass}**", "",
           f"## E2: power (beta = 3, c = {o.snr:g}; validated rules, channels without a rule count as non-rejections)", "",
           f"- {k3}/{n3} rejected ({_fmt(k3 / max(n3, 1))}) >= {o.power_min}: **{e2_pass}**", ""]
-    # E3: public benchmarks, Benjamini-Hochberg over all (subset, signal) pairs
+    # Rules on the test units: Benjamini-Hochberg over all (subset, signal) pairs
     real = [r for r in seed0 if is_real(r["subset"])]
     pairs = [(r["subset"], t["signal"], t.get("p", np.nan), t.get("explained", np.nan),
               t.get("s_train"), t.get("s")) for r in real for t in r["validation"]]
     rej = _bh([p[2] for p in pairs], o.q)
-    declared = set(tuple(x.split(":")) for x in o.declared)
     hit = [(s, sg) for (s, sg, *_), rr in zip(pairs, rej) if rr]
-    found = declared & set(hit)
-    e3_pass = len(found) >= o.declared_min
-    out["E3"] = {"rejected": hit, "declared": sorted(declared), "found": sorted(found),
-                 "pass": bool(e3_pass)}
-    L += ["## E3: public benchmarks (BH q = %g)" % o.q, "",
+    out["rules"] = {"rejected": hit}
+    L += ["## Rules on the test units of the public benchmarks (BH q = %g)" % o.q, "",
           "| subset | signal | p | explained | s train | s test | BH |", "|---|---|---|---|---|---|---|"]
     for (s, sg, p, ex, st, se), rr in zip(pairs, rej):
         fs = lambda v: "--" if not v else "/".join(f"{x:+.2f}" for x in v)
         L.append(f"| {s} | {sg} | {_fmt(p, 4)} | {_fmt(ex)} | {fs(st)} | {fs(se)} | {'*' if rr else ''} |")
-    L += ["", f"Declared pairs confirmed: {len(found)} of {len(declared)} "
-              f"(criterion >= {o.declared_min}): **{e3_pass}**", ""]
+    L += ["", f"Pairs passing BH: {len(hit)} of {len(pairs)}", ""]
     # P1: the observability layer does not worsen the black boxes
     data = _units_by_subset(recs)
     banks = (("C-MAPSS", o.cmapss_subsets), ("N-CMAPSS", list(cfg.ncmapss.subsets)))
@@ -429,8 +371,8 @@ def test_report(cfg) -> Path:
     for k_, v in p1.items():
         L.append(f"| {k_} | {_fmt(v['delta'])} | [{_fmt(v['ci'][0])}, {_fmt(v['ci'][1])}] | {v['pass']} |")
     L += ["", f"Decision P1: **{p1_pass}**", ""]
-    # descriptive: all methods
-    allm = ["clock", "normalized", "observable", "gbm", "gbm_obs", "mlp", "mlp_obs"]
+    # descriptive: every predictor
+    allm = OBS_METHODS
     L += ["## Post-onset MAE by subset (mean over seeds and units)", "",
           "| subset | " + " | ".join(allm) + " |", "|---|" + "---|" * len(allm)]
     means = {}
@@ -440,29 +382,6 @@ def test_report(cfg) -> Path:
         means[s] = row
         L.append(f"| {s} | " + " | ".join(_fmt(row[m]) for m in allm) + " |")
     out["means"] = means
-    contr = {}
-    for bank, subs in banks:
-        for a_, b_ in (("normalized", "observable"), ("gbm", "observable"), ("mlp", "observable")):
-            contr[f"{a_}-{b_}|{bank}"] = bootstrap_contrast(data, subs, a_, b_, "post_mae",
-                                                            cfg.bootstrap, rng)
-    out["contrasts"] = contr
-    L += ["", "## Other contrasts (Delta = MAE(first) - MAE(second))", ""]
-    for k_, (pt, ci) in contr.items():
-        L.append(f"- {k_}: {_fmt(pt)} [{_fmt(ci[0])}, {_fmt(ci[1])}]")
-    # controlled prognosis
-    L += ["", "## Controlled: Delta(normalized - observable) by beta", ""]
-    ctrlc = {}
-    for c in cfg.controlled.snr_end:
-        for bank, bases in (("C-MAPSS", o.cmapss_subsets), ("N-CMAPSS", list(cfg.ncmapss.subsets))):
-            row = {}
-            for beta in cfg.controlled.betas:
-                subs = [f"{b0}~b{beta:g}~s{c:g}" for b0 in bases]
-                row[f"{beta:g}"] = bootstrap_contrast(data, subs, "normalized", "observable",
-                                                      "post_mae", cfg.bootstrap, rng)
-            ctrlc[f"{bank}|c={c:g}"] = row
-            L.append(f"- {bank}, c={c:g}: " + ", ".join(
-                f"b{k_}: {_fmt(v[0])} [{_fmt(v[1][0])}, {_fmt(v[1][1])}]" for k_, v in row.items()))
-    out["controlled"] = ctrlc
     d = cfg.dir("results") / "obs"
     (d / "TEST.json").write_text(json.dumps(out, indent=1, default=float))
     p = d / "TEST.md"

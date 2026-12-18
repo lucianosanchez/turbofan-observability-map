@@ -48,30 +48,33 @@ For every signal:
    periods of each unit. Benjamini-Hochberg is applied over all
    (subset, signal) pairs.
 
+In the internal validation (step 4), the training units are split into folds;
+the rule is refitted without each fold and assigns the omitted units, which are
+standardized with the scale of that refitted rule.
+
 `observability.py` also includes a varying-coefficient tree fitted directly
 (`fit_signal_rule_direct`): a regression tree on y/D with weights D². It is
-compared with the latent formulation in the robustness phase.
+compared with the latent formulation in the robustness analyses.
 
 The group sensitivities define a weighted drift: each period is weighted by
-s_g/σ²_g of its group. This weighted drift feeds a readable prognostic model
-(`ObsLinear`) and is added as an input to black-box models: gradient boosting,
-an average of five multilayer perceptrons, and an average of five 1-D
-convolutional networks (`prognosis.py`).
+s_g/σ²_g of its group. This weighted drift is added as an input to predictors
+of the remaining useful life: gradient boosting, an average of five multilayer
+perceptrons, and an average of five 1-D convolutional networks
+(`prognosis.py`), each fitted with and without it.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `opctx/residuals.py` | healthy-engine model, residuals, degradation level, drift, ridge head |
+| `opctx/residuals.py` | healthy-engine model, residuals, degradation level, drift |
 | `opctx/observability.py` | latent classes, rules, direct tree, permutation tests, readable rules |
-| `opctx/prognosis.py` | readable model and black-box models |
-| `opctx/reference.py` | reference models: clock (`[1, t/100]`) and normalized (drift of every residual) |
-| `opctx/maintenance.py` | alarm threshold and maintenance cost |
-| `opctx/obsstudy.py` | main phase: hypotheses E1, E2, E3, P1 |
-| `opctx/robstudy.py` | robustness phase: real-noise experiments (R1, R2), direct tree, corrected parameters, other shapes of D, convolutional network (P2) |
+| `opctx/prognosis.py` | predictors with and without the map |
+| `opctx/obsstudy.py` | controlled experiments (E1, E2), rules on the test units, black boxes (P1) |
+| `opctx/robstudy.py` | robustness analyses: real-noise experiments (R1, R2), direct tree, corrected parameters, other shapes of D, convolutional network (P2) |
+| `opctx/calibration.py` | null simulation of the external permutation test |
 | `opctx/data/` | reading of C-MAPSS and N-CMAPSS, sampling by power level, controlled experiments |
 | `configs/study.yaml` | every parameter of the study and the acceptance criteria |
-| `scripts/` | download, the phases of the study, and the figures (`figures.py`) |
+| `scripts/` | download, data preparation, the study, and the figures (`figures.py`) |
 | `reports/` | the reports from which the article was written |
 | `tests/` | data-free tests |
 
@@ -125,45 +128,42 @@ size, from the lowest power to takeoff, and each group is averaged.
 
 ## Running the study
 
-The study runs in separate phases so that the test units are never read while
-the method is developed. The acceptance criteria in `configs/study.yaml` were
-fixed from the development reports before the test phases were run.
+The whole study, figures included, runs with a single command:
 
 ```bash
-bash scripts/reference.sh   # data preparation and reference models -> results/reference/
-bash scripts/obs_dev.sh     # main phase, training units -> results/obs/DEVELOPMENT.md
-bash scripts/obs_test.sh    # main phase, test units     -> results/obs/TEST.md
-bash scripts/rob_dev.sh     # robustness, training units -> results/rob/DEVELOPMENT.md
-bash scripts/rob_test.sh    # robustness, test units     -> results/rob/TEST.md
+bash scripts/reproduce.sh [CONFIG] [JOBS]
 ```
 
-The figures of the article are drawn from those outputs, with no new
-computation:
+`JOBS` is the number of parallel processes (by default, the number of cores).
+On the multi-core desktop computer where it was run, the whole study took a
+little over an hour; with fewer cores it takes proportionally longer.
+Internally, the script fits every model on the training units before it reads
+the test units, so that the acceptance criteria in `configs/study.yaml` are
+applied to results the development never saw. It writes the reports to
+`results/` and the figures to `results/figures/`. The individual steps
+(`scripts/prepare.sh`, `obs_dev.sh`, `obs_test.sh`, `rob_dev.sh`,
+`rob_test.sh`, `calibration.sh` and `figures.py`) can also be run one by one.
 
-```bash
-python scripts/figures.py             # -> results/figures/fig-map.pdf, fig-calibration.pdf
-python scripts/figures.py --lang es   # the same, with labels in Spanish
-```
-
-To run every phase in that order, figures included, use `bash scripts/reproduce.sh`. Every script
-accepts `[CONFIG] [JOBS]`; the development scripts also accept `resume`. Each
-script runs the subsets and seeds in parallel processes (`JOBS`, by default
-the number of cores). On the multi-core desktop computer where it was run, the
-whole study took a little over an hour, most of it in the development phase of
-the robustness study (convolutional networks); with fewer cores it takes
-proportionally longer.
+The null simulation of the external test (`scripts/calibration.sh`) keeps the
+two-stage rules fixed, keeps the test units with their histories and the order
+of their periods, and replaces every signal by a common slope times D plus
+noise, so that the two groups share the slope. The external test is then
+repeated on 500 simulated fleets with independent noise and with noise
+correlated across consecutive flights.
 
 ## Where each result of the article is
 
 | Result | Report |
 |---|---|
-| E1 (calibration), E2 (power), E3 (rules on the public benchmarks), P1 (black boxes with and without the map) | `reports/obs/TEST.md` |
+| E1 (calibration), E2 (power), rules on the test units of the public benchmarks, P1 (black boxes with and without the map) | `reports/obs/TEST.md` |
 | Readable rules of every signal (training units) | `reports/obs/DEVELOPMENT.md`, section "Rules" |
 | R1, R2 (real noise), direct tree, corrected parameters, D^0.5 and D², P2 (convolutional network) | `reports/rob/TEST.md` |
-| Development and fixing of the criteria | `reports/obs/DEVELOPMENT.md`, `reports/rob/DEVELOPMENT.md` |
+| Development results | `reports/obs/DEVELOPMENT.md`, `reports/rob/DEVELOPMENT.md` |
+| Null simulation of the external permutation test | `reports/calibration/REPORT.md`, `reports/calibration/calibration.csv` (p-values of every replicate in `reports/calibration/raw/`) |
 | Map of the confirmed rules by operating condition and by throttle angle; calibration and power against β | `scripts/figures.py` (`fig-map.pdf`, `fig-calibration.pdf`) |
 
-A new run writes the same reports to `results/`. On another platform, the
+A new run writes the same reports to `results/`; `scripts/calibration.sh` writes
+`results/calibration/REPORT.md`. On another platform, the
 numbers can differ in the last decimals (floating-point rounding of the linear
 algebra libraries), and the convolutional networks by a few hundredths of a
 cycle (PyTorch is not bit-reproducible across platforms). The permutation tests

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Robustness phase, test: evaluate the real-noise experiments, the direct trees,
+# Robustness analyses, test: evaluate the real-noise experiments, the direct trees,
 # the corrected maps, other shapes of D and the convolutional network on the test
 # units, and apply the criteria of configs/study.yaml (robustness): results/rob/TEST.md.
 # Run it only after those criteria are fixed. Requires results/obs/fits.

@@ -8,8 +8,6 @@
 * ``drift``: exponentially weighted mean, in cycles, of the deviations of a
   unit's residuals from its early baseline (every prediction at cycle t uses
   only observations up to t).
-* ``fit_head`` / ``predict_head``: ridge regression of the remaining useful life
-  on standardized features.
 * ``unit_folds``: cross-validation folds by units, so that no unit contributes
   to both the fit and the evaluation of a fold.
 """
@@ -62,22 +60,6 @@ def unit_folds(n_units: int, n_folds: int) -> List[List[int]]:
     return [list(range(f, n_units, n_folds)) for f in range(n_folds)]
 
 
-def ridge_solve(G: np.ndarray, b: np.ndarray, lam: float) -> np.ndarray:
-    P = lam * np.eye(G.shape[0])
-    P[0, 0] = 0.0
-    return np.linalg.solve(G + P, b)
-
-
-def standardize(X: List[np.ndarray], mean=None, scale=None):
-    if mean is None:
-        A = np.vstack(X)
-        mean = A.mean(0)
-        sd = A.std(0)
-        scale = np.where(sd > 1e-12, sd, 1.0)
-        mean[0], scale[0] = 0.0, 1.0           # intercept untouched
-    return [(x - mean) / scale for x in X], mean, scale
-
-
 def post_mae(pred: np.ndarray, y: np.ndarray, post: np.ndarray) -> float:
     if not post.any():
         return float("nan")
@@ -107,15 +89,3 @@ def drift(u: Unit, r: np.ndarray, a: np.ndarray, baseline_cycles: int, rho: floa
     ok = W > 1e-9
     F[ok] = N[ok] / W[ok, None]
     return F, W, b
-
-
-def fit_head(X, Y, lam, mean=None, scale=None):
-    Xs, mean, scale = standardize(X, mean, scale)
-    G = sum(x.T @ x for x in Xs); bvec = sum(x.T @ y for x, y in zip(Xs, Y))
-    w = ridge_solve(G, bvec, lam)
-    return w, mean, scale
-
-
-def predict_head(X, w, mean, scale):
-    Xs, _, _ = standardize(X, mean, scale)
-    return [np.clip(x @ w, 0.0, None) for x in Xs]

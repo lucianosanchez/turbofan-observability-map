@@ -1,10 +1,9 @@
 """Study configuration and data loading.
 
-The study runs in separate phases so that the test units are never read while
-the method is developed: the development phases (``reference``, ``obsfit``,
-``robfit``) use only the training units, and the test phases (``obseval``,
-``robeval``) apply the fitted models to the test units once the acceptance
-criteria of ``configs/study.yaml`` are fixed.
+The test units are never read while the method is developed: the development
+steps (``obsfit``, ``robfit``) use only the training units, and the test steps
+(``obseval``, ``robeval``) apply the fitted models to the test units with the
+acceptance criteria of ``configs/study.yaml``.
 """
 
 from __future__ import annotations
@@ -76,23 +75,14 @@ class ControlledCfg:
 
 @dataclass
 class ModelCfg:
-    lam: float = 1.0                   # ridge penalty (standardized inputs)
     folds: int = 6                     # cross-validation folds by units
     healthy_cycles: int = 10           # cycles used by the healthy-engine model
 
 
 @dataclass
-class DecisionCfg:
-    lead: float = 10.0
-    c_f: float = 50.0
-    c_p: float = 1.0
-    c_e: float = 0.1
-
-
-@dataclass
 class ObservabilityCfg:
     """Observability map (per-signal latent classes and post-hoc rules) and the
-    acceptance criteria of its test phase, fixed from its development report."""
+    acceptance criteria, fixed from the development report."""
     depth: int = 2               # depth of the encoder tree
     d_min: float = 0.1           # degraded periods used by the latent classes
     n_perm: int = 999            # permutations of the validation test
@@ -102,19 +92,30 @@ class ObservabilityCfg:
     q: float = 0.05              # Benjamini-Hochberg rate over the public-benchmark pairs
     snr: float = 0.5             # controlled experiment used for the power criterion (E2)
     power_min: float = 0.5       # E2: minimum rejection rate with beta = 3
-    declared: List[str] = field(default_factory=list)   # E3: "subset:signal" pairs
-    declared_min: int = 1        # E3: minimum number of declared pairs confirmed
     delta: float = 1.0           # P1: non-inferiority margin (cycles)
     cmapss_subsets: List[str] = field(default_factory=lambda: ["FD002", "FD004"])
 
 
 @dataclass
 class RobustnessCfg:
-    """Robustness phase: real-noise experiments and acceptance criteria."""
+    """Robustness analyses: real-noise experiments and acceptance criteria."""
     betas: List[float] = field(default_factory=lambda: [0.0, 3.0])
     n_channels: int = 4          # real signals whose residuals give the noise
     snr: float = 0.5             # R2 uses c = snr
     power_min: float = 0.5       # R2: minimum rejection rate with beta = 3 (provisional)
+
+
+@dataclass
+class CalibrationCfg:
+    """Null simulation of the external test (scripts/calibration.sh).
+
+    The two-stage rules of the first seed are kept fixed and the test engines
+    keep their order of periods. Every signal is replaced by slope * D plus
+    noise, with the same slope in both groups, so every rejection is false."""
+    replicates: int = 500        # simulated test fleets per noise scenario
+    slope: float = 0.5           # common slope in both groups
+    rho: float = 0.6             # lag-one correlation of the flight multiplier
+    seed: int = 803751           # base seed of the noise and of the permutations
 
 
 @dataclass
@@ -127,9 +128,9 @@ class StudyConfig:
     cmapss: CmapssCfg = field(default_factory=CmapssCfg)
     controlled: ControlledCfg = field(default_factory=ControlledCfg)
     model: ModelCfg = field(default_factory=ModelCfg)
-    decision: DecisionCfg = field(default_factory=DecisionCfg)
     observability: ObservabilityCfg = field(default_factory=ObservabilityCfg)
     robustness: RobustnessCfg = field(default_factory=RobustnessCfg)
+    calibration: CalibrationCfg = field(default_factory=CalibrationCfg)
 
     @classmethod
     def load(cls, path) -> "StudyConfig":
@@ -154,8 +155,8 @@ def _build(cls, data):
             raise KeyError(f"unknown config key '{k}' for {cls.__name__}")
         sub = {"Paths": Paths, "NcmapssCfg": NcmapssCfg, "CmapssCfg": CmapssCfg,
                "ControlledCfg": ControlledCfg, "ModelCfg": ModelCfg,
-               "DecisionCfg": DecisionCfg,
-               "ObservabilityCfg": ObservabilityCfg, "RobustnessCfg": RobustnessCfg}.get(str(types[k]))
+               "ObservabilityCfg": ObservabilityCfg, "RobustnessCfg": RobustnessCfg,
+               "CalibrationCfg": CalibrationCfg}.get(str(types[k]))
         kw[k] = _build(sub, v) if sub is not None and isinstance(v, dict) else v
     return cls(**kw)
 

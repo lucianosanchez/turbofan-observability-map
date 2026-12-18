@@ -1,4 +1,4 @@
-# Robustness phase: test report
+# Robustness analyses: test report
 
 Criteria fixed from results/rob/DEVELOPMENT.md (configs/study.yaml, robustness).
 
@@ -16,18 +16,19 @@ Criteria fixed from results/rob/DEVELOPMENT.md (configs/study.yaml, robustness).
 | N-CMAPSS | 2 | 3 | 36/36 | 36/36 | 36/36 |
 
 R1 (beta = 0, validated rules, all channels): 0/88, lower CP bound 0.000 <= 0.05: **True**
-Descriptive: rules before the internal validation, beta = 0: 10/88 (95% CP 0.063-0.185)
+Descriptive: rules before the internal validation, beta = 0: 10/88 (90% CP 0.063-0.185)
 R2 (power, beta = 3, c = 0.5, validated rules): 39/44 >= 0.7: **True**
 
-## direct: pairs rejected after BH: 23
+## direct: pairs rejected after BH: 24
 
 - ('DS01', 'T24', 0.001, 0.161)
 - ('DS01', 'T30', 0.004, 0.15)
+- ('DS01', 'T48', 0.001, 0.015)
+- ('DS01', 'T50', 0.003, 0.013)
 - ('DS04', 'T24', 0.003, 0.035)
 - ('DS04', 'Ps30', 0.015, 0.021)
 - ('DS04', 'Wf', 0.023, 0.02)
 - ('DS05', 'T24', 0.001, 0.095)
-- ('DS06', 'T24', 0.005, 0.026)
 - ('DS07', 'T48', 0.001, 0.04)
 - ('DS07', 'T50', 0.001, 0.069)
 - ('DS08a', 'T48', 0.006, 0.004)
@@ -42,14 +43,14 @@ R2 (power, beta = 3, c = 0.5, validated rules): 39/44 >= 0.7: **True**
 - ('FD002', 'phi', 0.001, 0.293)
 - ('FD004', 'T24', 0.001, 0.07)
 - ('FD004', 'T30', 0.001, 0.021)
+- ('FD004', 'T50', 0.001, 0.026)
 - ('FD004', 'Ps30', 0.001, 0.026)
-- ('FD004', 'Nf', 0.001, 0.006)
 
 ## corrected: pairs rejected after BH: 27
 
 - ('DS01', 'T24', 0.001, 0.145)
 - ('DS01', 'T30', 0.001, 0.164)
-- ('DS01', 'Ps30', 0.006, 0.027)
+- ('DS01', 'Ps30', 0.003, 0.027)
 - ('DS02', 'T24', 0.005, 0.013)
 - ('DS02', 'T48', 0.001, 0.041)
 - ('DS02', 'Wf', 0.001, 0.067)
@@ -75,7 +76,7 @@ R2 (power, beta = 3, c = 0.5, validated rules): 39/44 >= 0.7: **True**
 - ('FD004', 'Ps30', 0.001, 0.371)
 - ('FD004', 'phi', 0.001, 0.019)
 
-## D05: pairs rejected after BH: 18
+## D05: pairs rejected after BH: 20
 
 - ('DS01', 'T24', 0.001, 0.07)
 - ('DS01', 'T30', 0.001, 0.082)
@@ -86,7 +87,8 @@ R2 (power, beta = 3, c = 0.5, validated rules): 39/44 >= 0.7: **True**
 - ('DS05', 'T24', 0.002, 0.041)
 - ('DS07', 'T48', 0.001, 0.012)
 - ('DS08a', 'T24', 0.026, 0.003)
-- ('DS08a', 'Nc', 0.022, 0.002)
+- ('DS08a', 'T48', 0.026, 0.002)
+- ('DS08a', 'Nc', 0.033, 0.002)
 - ('FD002', 'T24', 0.001, 0.025)
 - ('FD002', 'T50', 0.001, 0.01)
 - ('FD002', 'P30', 0.001, 0.127)
@@ -94,9 +96,10 @@ R2 (power, beta = 3, c = 0.5, validated rules): 39/44 >= 0.7: **True**
 - ('FD002', 'phi', 0.001, 0.203)
 - ('FD004', 'T24', 0.001, 0.049)
 - ('FD004', 'T30', 0.001, 0.018)
+- ('FD004', 'Nc', 0.001, 0.01)
 - ('FD004', 'phi', 0.001, 0.02)
 
-## D2: pairs rejected after BH: 18
+## D2: pairs rejected after BH: 20
 
 - ('DS01', 'T24', 0.001, 0.346)
 - ('DS01', 'T30', 0.001, 0.276)
@@ -104,6 +107,7 @@ R2 (power, beta = 3, c = 0.5, validated rules): 39/44 >= 0.7: **True**
 - ('DS03', 'T48', 0.001, 0.055)
 - ('DS04', 'T24', 0.017, 0.012)
 - ('DS04', 'T30', 0.005, 0.015)
+- ('DS04', 'Ps30', 0.011, 0.028)
 - ('DS05', 'T24', 0.001, 0.252)
 - ('DS06', 'T48', 0.011, 0.016)
 - ('DS07', 'T48', 0.001, 0.077)
@@ -115,25 +119,26 @@ R2 (power, beta = 3, c = 0.5, validated rules): 39/44 >= 0.7: **True**
 - ('FD002', 'phi', 0.001, 0.349)
 - ('FD004', 'T24', 0.001, 0.089)
 - ('FD004', 'T30', 0.001, 0.027)
+- ('FD004', 'Nc', 0.001, 0.01)
 - ('FD004', 'phi', 0.001, 0.02)
 
 ## P2: convolutional network with the map vs without (Delta = MAE(cnn) - MAE(cnn_obs))
 
-- C-MAPSS: 0.15 [-0.26, 0.56] pass True
-- N-CMAPSS: 0.13 [-0.12, 0.40] pass True
+- C-MAPSS: 0.07 [-0.35, 0.50] pass True
+- N-CMAPSS: 0.13 [-0.10, 0.36] pass True
 
 ## Post-onset MAE of the convolutional network by subset
 
 - DS01: cnn 9.09, cnn_obs 8.74
-- DS02: cnn 6.64, cnn_obs 6.95
+- DS02: cnn 6.64, cnn_obs 6.53
 - DS03: cnn 7.00, cnn_obs 7.53
-- DS04: cnn 10.97, cnn_obs 11.14
+- DS04: cnn 10.97, cnn_obs 11.56
 - DS05: cnn 12.24, cnn_obs 11.48
 - DS06: cnn 10.63, cnn_obs 9.72
 - DS07: cnn 4.69, cnn_obs 4.71
-- DS08a: cnn 6.27, cnn_obs 6.09
+- DS08a: cnn 6.27, cnn_obs 6.08
 - DS08c: cnn 5.90, cnn_obs 5.90
 - FD001: cnn 13.58, cnn_obs 13.58
 - FD002: cnn 12.86, cnn_obs 12.58
 - FD003: cnn 13.44, cnn_obs 13.44
-- FD004: cnn 13.66, cnn_obs 13.64
+- FD004: cnn 13.66, cnn_obs 13.80

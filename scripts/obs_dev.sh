@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Observability map, development phase: fit the per-signal rules and the
+# Observability map, development: fit the per-signal rules and the
 # prognostic models on the training units of every subset and seed, with the
 # cross-fitted validation and the nested errors, and write
 # results/obs/DEVELOPMENT.md. The test units are not read.
-# Requires the reference models (scripts/reference.sh, results/reference).
+# Requires the prepared data (scripts/prepare.sh).
 #
 # Usage: bash scripts/obs_dev.sh [CONFIG] [JOBS] [resume]
 set -euo pipefail

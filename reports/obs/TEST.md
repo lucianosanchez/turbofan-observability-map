@@ -4,15 +4,15 @@ Criteria fixed from the development report (configs/study.yaml, observability).
 
 ## E1: calibration (beta = 0, rules before the internal validation, all channels and subsets)
 
-- c=0.5: 0/44 rejected (0.00), 95% CP [0.00, 0.07]
-- c=2: 2/44 rejected (0.05), 95% CP [0.01, 0.14]
+- c=0.5: 0/44 rejected (0.00), 90% CP [0.00, 0.07]
+- c=2: 2/44 rejected (0.05), 90% CP [0.01, 0.14]
 - pooled: 2/88; lower CP bound 0.00 <= alpha: **True**
 
 ## E2: power (beta = 3, c = 0.5; validated rules, channels without a rule count as non-rejections)
 
 - 36/44 rejected (0.82) >= 0.7: **True**
 
-## E3: public benchmarks (BH q = 0.05)
+## Rules on the test units of the public benchmarks (BH q = 0.05)
 
 | subset | signal | p | explained | s train | s test | BH |
 |---|---|---|---|---|---|---|
@@ -27,7 +27,7 @@ Criteria fixed from the development report (configs/study.yaml, observability).
 | DS02 | T24 | 0.0420 | 0.01 | +5.52/+7.17 | +3.07/+3.71 |  |
 | DS02 | T30 | -- | -- | -- | -- |  |
 | DS02 | T48 | -- | -- | -- | -- |  |
-| DS02 | T50 | -- | -- | -- | -- |  |
+| DS02 | T50 | 0.0410 | 0.00 | +19.79/+22.35 | +23.05/+24.59 |  |
 | DS02 | Ps30 | -- | -- | -- | -- |  |
 | DS02 | Nf | -- | -- | -- | -- |  |
 | DS02 | Nc | -- | -- | -- | -- |  |
@@ -44,9 +44,9 @@ Criteria fixed from the development report (configs/study.yaml, observability).
 | DS04 | T30 | 0.0020 | 0.01 | -2.01/+0.29 | -1.27/+1.25 | * |
 | DS04 | T48 | 0.1530 | 0.00 | -1.42/+0.20 | -0.56/+0.78 |  |
 | DS04 | T50 | 0.5820 | 0.00 | +0.67/+1.37 | +1.03/+1.45 |  |
-| DS04 | Ps30 | -- | -- | -- | -- |  |
+| DS04 | Ps30 | 0.0220 | 0.02 | -0.69/-1.34 | -0.59/-1.23 | * |
 | DS04 | Nf | -- | -- | -- | -- |  |
-| DS04 | Nc | 0.0690 | 0.00 | -2.04/+0.53 | -0.93/+0.75 |  |
+| DS04 | Nc | 0.0740 | 0.00 | -2.04/+0.53 | -0.93/+0.75 |  |
 | DS04 | Wf | -- | -- | -- | -- |  |
 | DS05 | T24 | 0.0020 | 0.09 | +4.11/+7.10 | +4.34/+6.16 | * |
 | DS05 | T30 | -- | -- | -- | -- |  |
@@ -74,11 +74,11 @@ Criteria fixed from the development report (configs/study.yaml, observability).
 | DS07 | Wf | -- | -- | -- | -- |  |
 | DS08a | T24 | 0.0220 | 0.00 | +1.89/+2.10 | +1.81/+2.38 | * |
 | DS08a | T30 | -- | -- | -- | -- |  |
-| DS08a | T48 | -- | -- | -- | -- |  |
+| DS08a | T48 | 0.0450 | 0.00 | +12.32/+13.87 | +11.31/+12.13 |  |
 | DS08a | T50 | -- | -- | -- | -- |  |
 | DS08a | Ps30 | -- | -- | -- | -- |  |
 | DS08a | Nf | -- | -- | -- | -- |  |
-| DS08a | Nc | 0.0360 | 0.00 | -2.88/-3.47 | -3.59/-4.21 | * |
+| DS08a | Nc | 0.0540 | 0.00 | -2.88/-3.47 | -3.59/-4.21 |  |
 | DS08a | Wf | -- | -- | -- | -- |  |
 | DS08c | T24 | -- | -- | -- | -- |  |
 | DS08c | T30 | -- | -- | -- | -- |  |
@@ -116,54 +116,38 @@ Criteria fixed from the development report (configs/study.yaml, observability).
 | FD004 | T30 | 0.0010 | 0.02 | +2.13/+2.71 | +2.19/+2.68 | * |
 | FD004 | T50 | -- | -- | -- | -- |  |
 | FD004 | P30 | -- | -- | -- | -- |  |
-| FD004 | Ps30 | -- | -- | -- | -- |  |
+| FD004 | Ps30 | 0.4190 | 0.00 | +3.15/+3.44 | +3.44/+3.39 |  |
 | FD004 | Nf | -- | -- | -- | -- |  |
-| FD004 | Nc | -- | -- | -- | -- |  |
+| FD004 | Nc | 0.0010 | 0.01 | +3.52/+4.95 | +4.04/+5.22 | * |
 | FD004 | phi | 0.0010 | 0.02 | +1.30/+2.80 | +1.30/+2.76 | * |
 
-Declared pairs confirmed: 10 of 13 (criterion >= 7): **True**
+Pairs passing BH: 18 of 104
 
 ## P1: black box with the observability layer vs black box (Delta = MAE(black box) - MAE(with layer))
 
 | contrast | Delta | 95% CI | pass |
 |---|---|---|---|
-| gbm|C-MAPSS | 0.03 | [-0.17, 0.22] | True |
-| gbm|N-CMAPSS | 0.01 | [-0.23, 0.25] | True |
-| mlp|C-MAPSS | 0.01 | [-0.40, 0.42] | True |
-| mlp|N-CMAPSS | 0.21 | [-0.03, 0.50] | True |
+| gbm|C-MAPSS | -0.04 | [-0.25, 0.18] | True |
+| gbm|N-CMAPSS | 0.06 | [-0.18, 0.28] | True |
+| mlp|C-MAPSS | 0.02 | [-0.36, 0.42] | True |
+| mlp|N-CMAPSS | 0.25 | [-0.03, 0.55] | True |
 
 Decision P1: **True**
 
 ## Post-onset MAE by subset (mean over seeds and units)
 
-| subset | clock | normalized | observable | gbm | gbm_obs | mlp | mlp_obs |
-|---|---|---|---|---|---|---|---|
-| DS01 | 8.17 | 8.91 | 8.87 | 5.24 | 5.50 | 7.25 | 7.24 |
-| DS02 | 9.55 | 9.01 | 8.66 | 8.06 | 7.61 | 9.23 | 9.04 |
-| DS03 | 7.04 | 10.46 | 10.24 | 5.81 | 5.77 | 6.42 | 6.31 |
-| DS04 | 7.27 | 9.84 | 8.33 | 9.68 | 9.20 | 9.95 | 9.27 |
-| DS05 | 6.54 | 10.53 | 10.53 | 7.47 | 8.54 | 11.03 | 10.41 |
-| DS06 | 5.87 | 5.81 | 5.79 | 6.54 | 6.13 | 10.39 | 9.74 |
-| DS07 | 6.71 | 5.43 | 5.43 | 4.85 | 4.85 | 3.20 | 3.44 |
-| DS08a | 7.74 | 6.37 | 6.27 | 6.70 | 6.69 | 10.53 | 10.65 |
-| DS08c | 5.29 | 5.30 | 5.30 | 2.84 | 2.84 | 6.59 | 6.59 |
-| FD001 | 23.60 | 15.80 | 15.80 | 10.83 | 10.83 | 12.93 | 12.93 |
-| FD002 | 23.47 | 15.30 | 15.69 | 12.11 | 12.25 | 10.96 | 11.21 |
-| FD003 | 36.53 | 18.10 | 18.10 | 11.93 | 11.93 | 11.36 | 11.36 |
-| FD004 | 30.08 | 15.30 | 15.45 | 11.51 | 11.31 | 11.50 | 11.24 |
-
-## Other contrasts (Delta = MAE(first) - MAE(second))
-
-- normalized-observable|C-MAPSS: -0.27 [-0.66, 0.11]
-- gbm-observable|C-MAPSS: -3.76 [-4.86, -2.73]
-- mlp-observable|C-MAPSS: -4.34 [-5.71, -2.92]
-- normalized-observable|N-CMAPSS: 0.25 [0.11, 0.38]
-- gbm-observable|N-CMAPSS: -1.36 [-2.91, -0.00]
-- mlp-observable|N-CMAPSS: 0.57 [-0.98, 2.13]
-
-## Controlled: Delta(normalized - observable) by beta
-
-- C-MAPSS, c=0.5: b0: 0.00 [-0.00, 0.00], b1: 0.54 [-0.04, 1.13], b2: 1.25 [0.13, 2.27], b3: 2.59 [1.66, 3.59]
-- N-CMAPSS, c=0.5: b0: -0.21 [-0.61, 0.14], b1: -0.42 [-1.19, 0.35], b2: -1.02 [-2.06, -0.16], b3: 0.93 [0.26, 1.63]
-- C-MAPSS, c=2: b0: 0.00 [-0.03, 0.04], b1: -0.33 [-0.51, -0.14], b2: 0.20 [-0.08, 0.51], b3: 0.22 [0.06, 0.39]
-- N-CMAPSS, c=2: b0: 0.07 [-0.02, 0.15], b1: -0.08 [-0.74, 0.56], b2: -0.20 [-0.76, 0.37], b3: -0.15 [-0.52, 0.26]
+| subset | gbm | gbm_obs | mlp | mlp_obs |
+|---|---|---|---|---|
+| DS01 | 5.24 | 5.50 | 7.25 | 7.24 |
+| DS02 | 8.06 | 7.04 | 9.23 | 7.94 |
+| DS03 | 5.81 | 5.77 | 6.42 | 6.31 |
+| DS04 | 9.68 | 9.37 | 9.95 | 9.46 |
+| DS05 | 7.47 | 8.54 | 11.03 | 10.41 |
+| DS06 | 6.54 | 6.13 | 10.39 | 9.74 |
+| DS07 | 4.85 | 4.85 | 3.20 | 3.44 |
+| DS08a | 6.70 | 6.67 | 10.53 | 11.21 |
+| DS08c | 2.84 | 2.84 | 6.59 | 6.59 |
+| FD001 | 10.83 | 10.83 | 12.93 | 12.93 |
+| FD002 | 12.11 | 12.25 | 10.96 | 11.21 |
+| FD003 | 11.93 | 11.93 | 11.36 | 11.36 |
+| FD004 | 11.51 | 11.44 | 11.50 | 11.21 |

@@ -1,15 +1,14 @@
-"""Prognostic models fed by the observability map, and black-box references.
+"""Predictors of the remaining useful life, with and without the observability map.
 
-* ``ObsLinear``: the readable model. Ridge head on [1, t/100, drift_j, D_hat_j],
-  drift_j the ordinary exponentially weighted drift of signal j and D_hat_j the
-  observability-weighted drift of the signals whose rule passed validation
-  (each period weighted by s_g / sigma_g^2 of its group).
 * ``BlackBox``: gradient-boosted trees or an average of five multilayer
-  perceptrons on causal
-  features of each cycle: t/100, the exponentially weighted drift of every
-  scaled residual (all periods, as the normalized model), and the exponentially
-  weighted mean of the standardized operating variables. With ``use_obs`` the
-  D_hat_j of the map are added to the inputs (the observability layer).
+  perceptrons on causal features of each cycle: t/100, the exponentially
+  weighted drift of every scaled residual (all periods mixed), and the
+  exponentially weighted mean of the standardized operating variables. With
+  ``use_obs`` the observability-weighted drift D_hat_j of every signal whose
+  rule passed the internal validation (each period weighted by s_g / sigma_g^2
+  of its group) is added to the inputs.
+* ``ConvNet``: a one-dimensional convolutional network on windows of the same
+  features.
 """
 
 from __future__ import annotations
@@ -51,39 +50,6 @@ def obs_features(units, M, rho, P=None):
 
 
 @dataclass
-class ObsLinear:
-    M: OB.ObservabilityMap
-    half_life: float
-    lam: float
-    w: np.ndarray = None
-    mean: np.ndarray = None
-    scale: np.ndarray = None
-    oof: list = field(default_factory=list)
-
-    def design(self, units):
-        """[1, t/100, ordinary drift of every signal, observability-weighted
-        drift of the signals whose rule passed validation]."""
-        rho = 0.5 ** (1.0 / self.half_life)
-        P = self.M.prepare(units, with_D=False)
-        Dh = obs_features(units, self.M, rho, P)
-        keep = [j for j, r in enumerate(self.M.rules) if r.tree is not None]
-        X = []
-        for u, r, d in zip(units, P.r, Dh):
-            F, _, _ = RES.drift(u, r, np.ones(len(r)), self.M.baseline_cycles, rho)
-            X.append(np.column_stack([np.ones(u.n_cycles), np.arange(u.n_cycles) / 100.0, F,
-                                      d[:, keep]]))
-        return X
-
-    def fit(self, units):
-        X = self.design(units)
-        self.w, self.mean, self.scale = RES.fit_head(X, [u.rul.astype(float) for u in units], self.lam)
-        return self
-
-    def predict(self, units, baseline_cycles=None, half_life=None):
-        return RES.predict_head(self.design(units), self.w, self.mean, self.scale)
-
-
-@dataclass
 class BlackBox:
     M: OB.ObservabilityMap
     kind: str                      # "gbm" | "mlp"
@@ -93,7 +59,6 @@ class BlackBox:
     model: object = None
     xm: np.ndarray = None
     xs: np.ndarray = None
-    oof: list = field(default_factory=list)
 
     def features(self, units):
         rho = 0.5 ** (1.0 / self.half_life)
@@ -134,17 +99,6 @@ class BlackBox:
         return out
 
 
-def add_oof(model_factory, units, folds):
-    """Out-of-fold predictions on the training units (alarm calibration)."""
-    oof = [None] * len(units)
-    for held in folds:
-        tr = [u for i, u in enumerate(units) if i not in set(held)]
-        m = model_factory(tr)
-        for i, p in zip(held, m.predict([units[i] for i in held])):
-            oof[i] = p
-    return oof
-
-
 # ---------------------------------------------------------------------------
 # One-dimensional convolutional network on windows of cycles (needs PyTorch)
 # ---------------------------------------------------------------------------
@@ -169,7 +123,6 @@ class ConvNet:
     nets: list = field(default_factory=list)
     xm: np.ndarray = None
     xs: np.ndarray = None
-    oof: list = field(default_factory=list)
 
     def features(self, units):
         return BlackBox(self.M, "cnn", self.use_obs, self.half_life, self.seed).features(units)

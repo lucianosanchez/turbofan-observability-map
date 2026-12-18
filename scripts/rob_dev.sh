@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Robustness phase, development: real-noise experiments, direct varying-coefficient
+# Robustness analyses, development: real-noise experiments, direct varying-coefficient
 # trees, corrected parameters and the convolutional network on the training units,
 # with cross-fitted tests and nested errors; writes results/rob/DEVELOPMENT.md.
 # The test units are not read.

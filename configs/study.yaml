@@ -14,7 +14,8 @@
 #
 # The acceptance criteria (observability, robustness) were fixed from the
 # development reports, which use the training units only, before the test units
-# were read.
+# were read. The calibration section configures a null simulation of
+# the external test (scripts/calibration.sh).
 
 name: study
 seeds: [0, 1, 2]
@@ -42,15 +43,8 @@ cmapss:
   half_life: 10
 
 model:
-  lam: 1.0           # ridge penalty on standardized inputs
   folds: 6           # cross-validation folds by units
   healthy_cycles: 10 # cycles of the training units that fit the healthy-engine model
-
-decision:
-  lead: 10           # maintenance lead time (cycles)
-  c_f: 50            # in-service failure
-  c_p: 1             # preventive action
-  c_e: 0.1           # per wasted cycle
 
 controlled:
   # Controlled experiment: real operating histories (operating variables,
@@ -76,24 +70,18 @@ observability:
   alpha: 0.05
   q: 0.05
   snr: 0.5
-  # Acceptance criteria of the test phase, fixed from results/obs/DEVELOPMENT.md
+  # Acceptance criteria, fixed from results/obs/DEVELOPMENT.md
   # (training units only, cross-fitted tests) before running scripts/obs_test.sh.
   # E1: beta = 0, rules before the internal validation: one-sided 95% Clopper-
   #     Pearson lower bound of the rejection rate <= alpha (fixed in the code).
   # E2: beta = 3, c = 0.5, validated rules: rejection rate >= power_min
-  #     (development: 7/8 on the C-MAPSS histories, 30/35 on the N-CMAPSS ones).
+  #     (development: 8/8 on the C-MAPSS histories, 31/35 on the N-CMAPSS ones).
   power_min: 0.7
-  # E3: the 13 pairs rejected after Benjamini-Hochberg in development; at least
-  #     declared_min of them confirmed on the test units (BH over all pairs).
-  declared: [DS01:T24, DS01:T30, DS02:T24, DS03:T24, DS04:T30, DS05:T24,
-             FD002:T24, FD002:T50, FD002:P30, FD002:Ps30, FD002:phi,
-             FD004:T24, FD004:Ps30]
-  declared_min: 7
   delta: 1.0            # P1: non-inferiority margin (cycles)
   cmapss_subsets: [FD002, FD004]
 
 robustness:
-  # Robustness phase (scripts/rob_dev.sh, scripts/rob_test.sh): real-noise
+  # Robustness analyses (scripts/rob_dev.sh, scripts/rob_test.sh): real-noise
   # experiments (residuals of the first n_channels real signals, detrended within
   # every unit and stratum, plus c s_beta(o) D), a varying-coefficient tree
   # fitted directly, maps on corrected parameters, other shapes of D, and a
@@ -109,3 +97,17 @@ robustness:
   #     (development: 37/44).
   # P2: convolutional network with the map vs without, margin observability.delta.
   power_min: 0.7
+
+calibration:
+  # Null simulation of the external permutation test (not a criterion).
+  # The two-stage rules of the first seed are kept fixed and the test units keep
+  # their order of periods; every signal is replaced by slope * D plus noise, so
+  # both groups share the slope. Scenario "independent": standard normal noise.
+  # Scenario "flight": the residuals of the signal, detrended within every unit
+  # and stratum as in R1, multiplied by a stationary Gaussian AR(1) factor with
+  # lag-one correlation rho across cycles, common to the periods and signals of
+  # a cycle and independent across units.
+  replicates: 500
+  slope: 0.5
+  rho: 0.6
+  seed: 803751

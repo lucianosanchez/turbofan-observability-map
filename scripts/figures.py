@@ -39,8 +39,7 @@ TEXT = {
         "opp": "opposite sign",
         "a": "(a) C-MAPSS FD002 and FD004: by operating condition",
         "b": "(b) N-CMAPSS: by throttle resolver angle",
-        "tra": "TRA (deg)",
-        "s": "test sensitivities",
+        "tra": "TRA (%)",
         "hist_c": "{} Histories of FD002 and FD004",
         "hist_n": "{} Histories of N-CMAPSS",
         "yl": "Fraction of channels\nrejected at 5%",
@@ -52,8 +51,7 @@ TEXT = {
         "opp": "signo opuesto",
         "a": "(a) C-MAPSS FD002 y FD004: por condición de operación",
         "b": "(b) N-CMAPSS: por ángulo de la palanca de gases",
-        "tra": "TRA (grados)",
-        "s": "sensibilidades en test",
+        "tra": "TRA (%)",
         "hist_c": "{} Historias de FD002 y FD004",
         "hist_n": "{} Historias de N-CMAPSS",
         "yl": "Proporción de canales\ncon rechazo al 5 %",
@@ -97,10 +95,10 @@ def _colour(r, cmap):
 
 
 def _confirmed(cfg):
-    e3 = json.loads((cfg.dir("results") / "obs" / "TEST.json").read_text())["E3"]["rejected"]
+    hits = json.loads((cfg.dir("results") / "obs" / "TEST.json").read_text())["rules"]["rejected"]
     corrected = json.loads((cfg.dir("results") / "rob" / "TEST.json").read_text())["corrected"]
     persist = {(a, b) for a, b, *_ in corrected}
-    return [tuple(x) for x in e3], persist
+    return [tuple(x) for x in hits], persist
 
 
 def _ratios(cfg, name, signal, seed=0):
@@ -155,6 +153,9 @@ def fig_map(cfg, lang, out):
             share = np.mean(r[m] == r[m][0])
             cells.append((float(np.mean(r[m])), bool(share < 0.98)))
         rows.append((_label(name, sig, persist), cells, s))
+    if cols is None:
+        cols = []
+        ax.text(0.5, 0.5, "No selected C-MAPSS rule", transform=ax.transAxes, ha="center")
     for i, (lab, cells, s) in enumerate(rows):
         for k, (val, mixed) in enumerate(cells):
             c = _colour(val, cmap)
@@ -163,9 +164,7 @@ def fig_map(cfg, lang, out):
                                    linewidth=0.8))
             ax.text(k + 0.5, i + 0.5, f"{val:.1f}" + ("*" if mixed else ""), ha="center",
                     va="center", fontsize=7, color=INK)
-        ax.text(len(cells) + 0.12, i + 0.5, " / ".join(f"{x:+.2f}" for x in s),
-                va="center", fontsize=6.5, color=INK2)
-    ax.set_xlim(0, len(cols)); ax.set_ylim(len(rows), 0)
+    ax.set_xlim(0, max(1,len(cols))); ax.set_ylim(max(1,len(rows)), 0)
     ax.set_yticks(np.arange(len(rows)) + 0.5, [r[0] for r in rows])
     ax.set_xticks(np.arange(len(cols)) + 0.5,
                   [f"{c[0]:.0f} kft\nM {c[1]:.2f}\nTRA {c[2]:.0f}" for c in cols])
@@ -174,7 +173,6 @@ def fig_map(cfg, lang, out):
     for sp in ax.spines.values():
         sp.set_visible(False)
     ax.set_title(T["a"], loc="left", fontsize=8.5, pad=34)
-    ax.text(len(cols) + 0.12, -0.15, T["s"], fontsize=6.5, color=INK2, va="bottom")
 
     # (b) N-CMAPSS: along TRA
     ax = fig.add_subplot(gs[1])
@@ -193,9 +191,7 @@ def fig_map(cfg, lang, out):
             ax.add_patch(Rectangle((edges[k], i + 0.12), edges[k + 1] - edges[k], 0.76,
                                    facecolor=c or "#ffffff", hatch=None if c else "////",
                                    edgecolor=c or INK2, linewidth=0.3 if c else 0.6))
-        ax.text(101.5, i + 0.5, " / ".join(f"{x:+.2f}" for x in s), va="center",
-                fontsize=6.5, color=INK2)
-    ax.set_xlim(0, 100); ax.set_ylim(len(nc), 0)
+    ax.set_xlim(0, 100); ax.set_ylim(max(1,len(nc)), 0)
     ax.set_yticks(np.arange(len(nc)) + 0.5, [_label(n, g, persist) for n, g in nc])
     ax.set_xticks(np.arange(0, 101, 10))
     ax.tick_params(axis="y", length=0)
@@ -204,7 +200,6 @@ def fig_map(cfg, lang, out):
     ax.set_axisbelow(True)
     ax.set_xlabel(T["tra"])
     ax.set_title(T["b"], loc="left", fontsize=8.5, pad=12)
-    ax.text(101.5, -0.15, T["s"], fontsize=6.5, color=INK2, va="bottom")
 
     # colour scale
     ax = fig.add_subplot(gs[3])

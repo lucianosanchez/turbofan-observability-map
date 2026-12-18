@@ -3,7 +3,6 @@
 import numpy as np
 import pandas as pd
 
-from opctx import reference as REF
 from opctx import residuals as RES
 from opctx.data.observations import Unit, build_units
 
@@ -69,20 +68,6 @@ def test_degradation_level():
     u = _unit(T=60, onset=30)
     D = RES.degradation_level(u)
     assert D[u.obs_cycle < 30].max() == 0 and np.isclose(D.max(), 29 / 30)
-
-
-def test_reference_models():
-    units = [_unit(T=50 + 12 * s, seed=s, onset=20 + 12 * s) for s in range(8)]
-    folds = RES.unit_folds(len(units), 4)
-    hm = RES.healthy_model(units, 10)
-    clock = REF.fit_model("clock", units, folds, 10, 5.0, 1.0, use_signals=False)
-    norm = REF.fit_model("normalized", units, folds, 10, 5.0, 1.0, use_signals=True, healthy=hm)
-    assert clock.cols == [0, 1] and len(norm.w) == 2 + units[0].sig.shape[1]
-    p = norm.predict(units[:2], 10, 5.0)
-    assert len(p[1]) == units[1].n_cycles and (p[0] >= 0).all()
-    assert len(norm.oof) == len(units) and np.isfinite(norm.cv_error)
-    # the drift of the residuals carries information about the remaining life
-    assert norm.cv_error < clock.cv_error
 
 
 def test_controlled_signals():

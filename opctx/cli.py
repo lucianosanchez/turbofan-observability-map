@@ -2,7 +2,6 @@
 
     python -m opctx prepare   --config configs/study.yaml   # observation tables
     python -m opctx tasks     --config configs/study.yaml   # "subset seed" lines
-    python -m opctx reference --config configs/study.yaml --subset FD002 --seed 0
     python -m opctx obsfit    --config configs/study.yaml --subset FD002 --seed 0
     python -m opctx obsdev    --config configs/study.yaml   # results/obs/DEVELOPMENT.md
     python -m opctx obseval   --config configs/study.yaml --subset FD002 --seed 0
@@ -12,10 +11,15 @@
     python -m opctx robdev    --config configs/study.yaml   # results/rob/DEVELOPMENT.md
     python -m opctx robeval   --config configs/study.yaml --subset FD002 --seed 0
     python -m opctx robtest   --config configs/study.yaml   # results/rob/TEST.md
+    python -m opctx calfit    --config configs/study.yaml --subset FD002
+    python -m opctx caltest   --config configs/study.yaml   # results/calibration/REPORT.md
 
-``reference``, ``obsfit``, ``obsdev``, ``robfit`` and ``robdev`` use only the
+``obsfit``, ``obsdev``, ``robfit`` and ``robdev`` use only the
 training units. ``obseval``, ``obstest``, ``robeval`` and ``robtest`` read the
-test units; they are run once the acceptance criteria are fixed.
+test units; they are run once the acceptance criteria are fixed. ``calfit`` and
+``caltest`` run a null simulation of the external test on the test
+histories (``opctx/calibration.py``); they need ``results/obs/fits`` and, for the
+comparison with the observed p-values, ``results/obs/test``.
 """
 
 from __future__ import annotations
@@ -45,15 +49,6 @@ def cmd_tasks(a):
     for seed in cfg.seeds:
         for name in cfg.all_subsets():
             print(f"{name} {seed}")
-
-
-def cmd_reference(a):
-    from . import reference as REF
-    cfg = S.StudyConfig.load(a.config)
-    if a.skip_existing and REF.fit_path(cfg, a.subset, a.seed).exists():
-        return
-    REF.save_fit(cfg, a.subset, a.seed, REF.fit_subset(cfg, a.subset, a.seed))
-    print(f"[reference] {a.subset} seed {a.seed}", flush=True)
 
 
 def cmd_obsfit(a):
@@ -118,25 +113,50 @@ def cmd_robtest(a):
     print(RS.test_report(S.StudyConfig.load(a.config)).read_text(encoding="utf-8"))
 
 
+def cmd_calfit(a):
+    from . import calibration as CAL
+    cfg = S.StudyConfig.load(a.config)
+    if a.skip_existing and CAL.cal_path(cfg, a.subset).exists():
+        return
+    CAL.save(cfg, a.subset, CAL.run(cfg, a.subset))
+    print(f"[calfit] {a.subset}", flush=True)
+
+
+def cmd_caltasks(a):
+    from . import robstudy as RS
+    for n in RS.real_names(S.StudyConfig.load(a.config)):
+        print(n)
+
+
+def cmd_caltest(a):
+    from . import calibration as CAL
+    print(CAL.report(S.StudyConfig.load(a.config)).read_text(encoding="utf-8"))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="opctx")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("prepare", cmd_prepare), ("tasks", cmd_tasks),
                      ("obsdev", cmd_obsdev), ("obstest", cmd_obstest),
-                     ("robtasks", cmd_robtasks), ("robdev", cmd_robdev), ("robtest", cmd_robtest)):
+                     ("robtasks", cmd_robtasks), ("robdev", cmd_robdev), ("robtest", cmd_robtest),
+                     ("caltasks", cmd_caltasks), ("caltest", cmd_caltest)):
         p = sub.add_parser(name)
         p.add_argument("--config", default="configs/study.yaml")
         p.set_defaults(func=fn)
-    for name, fn in (("reference", cmd_reference),
-                     ("obsfit", cmd_obsfit), ("obseval", cmd_obseval),
+    for name, fn in (("obsfit", cmd_obsfit), ("obseval", cmd_obseval),
                      ("robfit", cmd_robfit), ("robeval", cmd_robeval)):
         p = sub.add_parser(name)
         p.add_argument("--config", default="configs/study.yaml")
         p.add_argument("--subset", required=True)
         p.add_argument("--seed", type=int, required=True)
-        if name in ("reference", "obsfit", "robfit"):
+        if name in ("obsfit", "robfit"):
             p.add_argument("--skip-existing", action="store_true")
         p.set_defaults(func=fn)
+    p = sub.add_parser("calfit")
+    p.add_argument("--config", default="configs/study.yaml")
+    p.add_argument("--subset", required=True)
+    p.add_argument("--skip-existing", action="store_true")
+    p.set_defaults(func=cmd_calfit)
     a = ap.parse_args(argv)
     np.seterr(all="ignore")
     a.func(a)
