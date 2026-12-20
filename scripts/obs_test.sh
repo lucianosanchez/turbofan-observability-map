@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Observability map, test: validate the rules and apply the predictors
-# to the test units, then apply the acceptance criteria of
+# Observability map, test: validate the rules on the test units, then apply the acceptance criteria of
 # configs/study.yaml (observability) and write results/obs/TEST.md.
 # Run it only after those criteria are fixed.
 #

@@ -6,8 +6,8 @@
 * ``degradation_level``: D, 0 before the reference onset of degradation and
   rising linearly to 1 at failure (training units only).
 * ``drift``: exponentially weighted mean, in cycles, of the deviations of a
-  unit's residuals from its early baseline (every prediction at cycle t uses
-  only observations up to t).
+  unit's residuals from its early baseline (the value at cycle t uses only
+  observations up to t).
 * ``unit_folds``: cross-validation folds by units, so that no unit contributes
   to both the fit and the evaluation of a fold.
 """
@@ -58,12 +58,6 @@ def residual_units(units: Sequence[Unit], model) -> List[Unit]:
 def unit_folds(n_units: int, n_folds: int) -> List[List[int]]:
     n_folds = min(n_folds, n_units)
     return [list(range(f, n_units, n_folds)) for f in range(n_folds)]
-
-
-def post_mae(pred: np.ndarray, y: np.ndarray, post: np.ndarray) -> float:
-    if not post.any():
-        return float("nan")
-    return float(np.mean(np.abs(pred[post] - y[post])))
 
 
 def degradation_level(u: Unit) -> np.ndarray:

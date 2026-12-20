@@ -7,19 +7,20 @@
 #    Training units: the first six of each subset by identifier; test units:
 #    the rest.
 #  * C-MAPSS: FD001-FD004 training files (complete run-to-failure trajectories);
-#    30 training units and up to 60 test units; RUL capped at 125 cycles.
+#    30 training units and up to 60 test units; the reference onset of
+#    degradation is rul_cap = 125 cycles before failure.
 #  * Residuals of the gas-path signals with respect to a healthy-engine model
 #    (quadratic in the operating variables, first healthy_cycles cycles of the
-#    training units). Three seeds.
+#    training units). Three seeds, which change the permutations of the tests;
+#    the reports use the first.
 #
 # The acceptance criteria (observability, robustness) were fixed from the
-# development reports, which use the training units only, before the test units
-# were read. The calibration section configures a null simulation of
+# development reports, which use the training units only, before each respective evaluation.
+# The same engine split had already been used for exploration. The calibration section configures a null simulation of
 # the external test (scripts/calibration.sh).
 
 name: study
 seeds: [0, 1, 2]
-bootstrap: 1000
 
 ncmapss:
   subsets: [DS01, DS02, DS03, DS04, DS05, DS06, DS07, DS08a, DS08c]
@@ -77,15 +78,12 @@ observability:
   # E2: beta = 3, c = 0.5, validated rules: rejection rate >= power_min
   #     (development: 8/8 on the C-MAPSS histories, 31/35 on the N-CMAPSS ones).
   power_min: 0.7
-  delta: 1.0            # P1: non-inferiority margin (cycles)
-  cmapss_subsets: [FD002, FD004]
 
 robustness:
   # Robustness analyses (scripts/rob_dev.sh, scripts/rob_test.sh): real-noise
   # experiments (residuals of the first n_channels real signals, detrended within
   # every unit and stratum, plus c s_beta(o) D), a varying-coefficient tree
-  # fitted directly, maps on corrected parameters, other shapes of D, and a
-  # 1-D convolutional network (average of five) with and without the map.
+  # fitted directly, maps on corrected parameters and other shapes of D.
   betas: [0, 3]
   n_channels: 4
   snr: 0.5
@@ -95,7 +93,6 @@ robustness:
   #     1/88; before the internal validation, 8/88, reported as description).
   # R2: beta = 3, c = 0.5, real noise, validated rules: rejection rate >= power_min
   #     (development: 37/44).
-  # P2: convolutional network with the map vs without, margin observability.delta.
   power_min: 0.7
 
 calibration:

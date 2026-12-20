@@ -92,8 +92,6 @@ class ObservabilityCfg:
     q: float = 0.05              # Benjamini-Hochberg rate over the public-benchmark pairs
     snr: float = 0.5             # controlled experiment used for the power criterion (E2)
     power_min: float = 0.5       # E2: minimum rejection rate with beta = 3
-    delta: float = 1.0           # P1: non-inferiority margin (cycles)
-    cmapss_subsets: List[str] = field(default_factory=lambda: ["FD002", "FD004"])
 
 
 @dataclass
@@ -122,7 +120,6 @@ class CalibrationCfg:
 class StudyConfig:
     name: str = "study"
     seeds: List[int] = field(default_factory=lambda: [0, 1, 2])
-    bootstrap: int = 1000
     paths: Paths = field(default_factory=Paths)
     ncmapss: NcmapssCfg = field(default_factory=NcmapssCfg)
     cmapss: CmapssCfg = field(default_factory=CmapssCfg)

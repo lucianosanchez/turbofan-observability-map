@@ -2,26 +2,20 @@
 
 **Code and configuration**
 
-The remaining useful life of an engine is estimated from the drift of gas-path
-variables (signals) as the engine degrades. For the same degradation, a signal
-drifts clearly under some operating conditions and barely under others, so
-only part of the observations of an engine carry the evidence. This code
-implements a learning algorithm that finds, for every signal, the operating
-conditions under which it responds most strongly to degradation, and returns
-them as a readable rule on the operating variables, in physical units (for
-example, "fuel flow to static pressure ratio: sensitivity 2.7 times higher at
-sea level and at 10 kft than at higher altitudes"). A rule is accepted only if
-it holds on engines that were not used to learn it.
+For each measurement, we learn a rule that links operating conditions
+to the signed response of its residual to a degradation index. For example,
+in FD002 the fuel-flow to static-pressure ratio decreases about 2.7 times
+as much in the lower-altitude region as elsewhere for a given increase
+in the index. The training screen decides which rules enter the map.
+Evaluation on held-out engines checks how the regional responses transfer.
 
-The algorithm combines two ideas from machine learning. *Outcome-guided
-clustering*: in run-to-failure records, the periods of operation of each signal
-are clustered by how strongly the signal responded to the degradation, as
-survival clustering groups patients by their survival. *Amortized inference*:
-since degradation is not known for an engine in service, a model that sees
-only the operating variables is trained to reproduce the clusters, and it is
-kept simple enough to be read as a rule. The algorithm applies to any engine for
-which run-to-failure records and operating variables are available; the NASA
-benchmarks are the test bed.
+The most frequent response class may be the same in both regions even
+when their mean responses have opposite signs. The encoder compares the
+frequency of the class with the larger absolute slope in each leaf with
+its frequency in the clustering sample. It merges leaves on either side
+of that reference. We then re-estimate signed slopes for the two groups.
+This combines outcome-guided clustering with a shared encoder for new
+readings, drawing on amortized inference.
 
 ## Algorithm
 
@@ -30,8 +24,9 @@ For every signal:
 1. **Residuals.** A model of the healthy engine, quadratic in the standardized
    operating variables and fitted on the first cycles of the training units, is
    subtracted from the signal. The residuals are scaled by their standard
-   deviation in the healthy period. D is the degradation level: 0 before the
-   reference onset of degradation, rising linearly to 1 at failure.
+   deviation in the healthy period. D is the degradation level: 0 through the
+   reference onset and rising linearly to 1 at the endpoint just after
+   the last recorded cycle. It remains 0 if no onset is available.
 2. **Outcome-guided clustering (latent classes by degradation response).** The
    degraded periods of the training units are clustered into two classes by
    how their residual responds to D (classification EM for a mixture of
@@ -42,11 +37,19 @@ For every signal:
 4. **Internal validation.** The rule is kept only if it passes a cross-fitted
    permutation test on the training units. A signal that fails keeps a single
    group.
-5. **Validation on the test units.** The statistic is the studentized
-   difference between the two group sensitivities, with a variance that is
-   robust by unit. Its p-value comes from permuting the group labels among the
-   periods of each unit. Benjamini-Hochberg is applied over all
-   (subset, signal) pairs.
+5. **Validation on the test units.** The statistic is the squared
+   difference between the group sensitivities, scaled by the sum of the two
+   engine-clustered variance estimates. This scale omits the cross-covariance.
+   The test permutes labels within each engine. Exact validity requires
+   conditional exchangeability of those labels. Benjamini–Hochberg (BH)
+   uses finite p-values within each analysis.
+
+The main map yielded 104 candidate pairs, 28 tests and 18 BH detections.
+Under the structured global null, mean rejection rates at the nominal 5%
+level were 5.3% on C-MAPSS and 15.0% on N-CMAPSS. Interpret the nine
+N-CMAPSS detections as candidates. In 145 of 500 simulated fleets at least
+one of the 28 tests passed BH. This diagnostic is conditional on the fixed
+rules, test histories and noise generator.
 
 In the internal validation (step 4), the training units are split into folds;
 the rule is refitted without each fold and assigns the omitted units, which are
@@ -56,11 +59,13 @@ standardized with the scale of that refitted rule.
 (`fit_signal_rule_direct`): a regression tree on y/D with weights D². It is
 compared with the latent formulation in the robustness analyses.
 
-The group sensitivities define a weighted drift: each period is weighted by
-s_g/σ²_g of its group. This weighted drift is added as an input to predictors
-of the remaining useful life: gradient boosting, an average of five multilayer
-perceptrons, and an average of five 1-D convolutional networks
-(`prognosis.py`), each fitted with and without it.
+The reported G is a model-based squared signal-to-noise ratio comparison
+using test slopes and test-period shares at a common degradation level,
+assuming uncorrelated noise of equal variance. It does not evaluate the
+smoothed drift with estimated training weights.
+
+The group sensitivities define a weighted drift (`weighted_drift` in
+`observability.py`): each period is weighted by s_g/σ²_g of its group.
 
 ## Layout
 
@@ -68,9 +73,8 @@ perceptrons, and an average of five 1-D convolutional networks
 |---|---|
 | `opctx/residuals.py` | healthy-engine model, residuals, degradation level, drift |
 | `opctx/observability.py` | latent classes, rules, direct tree, permutation tests, readable rules |
-| `opctx/prognosis.py` | predictors with and without the map |
-| `opctx/obsstudy.py` | controlled experiments (E1, E2), rules on the test units, black boxes (P1) |
-| `opctx/robstudy.py` | robustness analyses: real-noise experiments (R1, R2), direct tree, corrected parameters, other shapes of D, convolutional network (P2) |
+| `opctx/obsstudy.py` | controlled experiments (E1, E2), rules on the test units |
+| `opctx/robstudy.py` | robustness analyses: real-noise experiments (R1, R2), direct tree, corrected parameters, other shapes of D |
 | `opctx/calibration.py` | null simulation of the external permutation test |
 | `opctx/data/` | reading of C-MAPSS and N-CMAPSS, sampling by power level, controlled experiments |
 | `configs/study.yaml` | every parameter of the study and the acceptance criteria |
@@ -135,36 +139,50 @@ bash scripts/reproduce.sh [CONFIG] [JOBS]
 ```
 
 `JOBS` is the number of parallel processes (by default, the number of cores).
-On the multi-core desktop computer where it was run, the whole study took a
-little over an hour; with fewer cores it takes proportionally longer.
-Internally, the script fits every model on the training units before it reads
-the test units, so that the acceptance criteria in `configs/study.yaml` are
-applied to results the development never saw. It writes the reports to
+The loader reads and preprocesses histories before the engine split.
+The rules are fitted on training engines. The study reuses an exploratory
+split. R1 and R2 were added after the Gaussian results were known.
+
+E1/E2 generate raw synthetic channels with random channel amplitudes, a
+quadratic operating effect and an engine offset. The generator standardizes
+the operating variable and normalizes the sensitivity over the full subset.
+R1/R2 instead add the same c times sensitivity times D to four detrended
+residual channels. Scales and sensitivity normalization come from training
+histories. The null simulation uses residual patterns from held-out engines.
+
+The script writes the reports to
 `results/` and the figures to `results/figures/`. The individual steps
 (`scripts/prepare.sh`, `obs_dev.sh`, `obs_test.sh`, `rob_dev.sh`,
-`rob_test.sh`, `calibration.sh` and `figures.py`) can also be run one by one.
+`rob_test.sh`, `calibration.sh`, `figures.py` and `fig_dilution.py`) can also be run one by one.
 
 The null simulation of the external test (`scripts/calibration.sh`) keeps the
 two-stage rules fixed, keeps the test units with their histories and the order
 of their periods, and replaces every signal by a common slope times D plus
 noise, so that the two groups share the slope. The external test is then
-repeated on 500 simulated fleets with independent noise and with noise
-correlated across consecutive flights.
+repeated on 500 simulated fleets with independent noise and with a structured scenario
+using an AR(1) multiplier shared across bands and signals in each flight.
+The scenarios differ in more than serial dependence.
 
 ## Where each result of the article is
 
 | Result | Report |
 |---|---|
-| E1 (calibration), E2 (power), rules on the test units of the public benchmarks, P1 (black boxes with and without the map) | `reports/obs/TEST.md` |
+| E1 (calibration), E2 (power), rules on the test units of the public benchmarks (slopes, explained fraction and gain G of weighting over averaging) | `reports/obs/TEST.md` |
 | Readable rules of every signal (training units) | `reports/obs/DEVELOPMENT.md`, section "Rules" |
-| R1, R2 (real noise), direct tree, corrected parameters, D^0.5 and D², P2 (convolutional network) | `reports/rob/TEST.md` |
+| R1, R2 (real noise), direct tree, corrected parameters, D^0.5 and D² | `reports/rob/TEST.md` |
 | Development results | `reports/obs/DEVELOPMENT.md`, `reports/rob/DEVELOPMENT.md` |
 | Null simulation of the external permutation test | `reports/calibration/REPORT.md`, `reports/calibration/calibration.csv` (p-values of every replicate in `reports/calibration/raw/`) |
-| Map of the confirmed rules by operating condition and by throttle angle; calibration and power against β | `scripts/figures.py` (`fig-map.pdf`, `fig-calibration.pdf`) |
+| Map of rules passing BH by operating condition and by throttle angle; calibration and power against β | `scripts/figures.py` (`fig-map.pdf`, `fig-calibration.pdf`) |
+| Introductory example | `scripts/fig_dilution.py` (`fig-dilution.pdf`), using the paper estimates and illustrative histories |
+
+To check the archived tables and the 500 null replicates without NASA data,
+run `python scripts/check_reports.py reports`. To check a full new run,
+use `python scripts/check_reports.py results`. The introductory illustration
+uses rounded paper estimates. Check its inputs against a new run before
+reusing it for a different map. The map and calibration plots are generated
+from each run.
 
 A new run writes the same reports to `results/`; `scripts/calibration.sh` writes
 `results/calibration/REPORT.md`. On another platform, the
 numbers can differ in the last decimals (floating-point rounding of the linear
-algebra libraries), and the convolutional networks by a few hundredths of a
-cycle (PyTorch is not bit-reproducible across platforms). The permutation tests
-use fixed seeds.
+algebra libraries). The permutation tests use fixed seeds.

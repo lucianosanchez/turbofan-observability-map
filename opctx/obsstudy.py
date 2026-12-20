@@ -1,15 +1,13 @@
 """Study of the observability map: development (training units only) and test.
 
-Development (``obsfit``): for every subset and seed, the map and the black-box
-predictors, with and without the map, are fitted on the training units; a
-nested cross-validation by units gives (i) the cross-fitted permutation test of
-every signal's rule, each held-out unit grouped by the rule learned without it,
-and (ii) the nested post-onset error of every predictor.
+Development (``obsfit``): for every subset and seed, the map is fitted on the
+training units, and a cross-validation by units gives the cross-fitted
+permutation test of every signal's rule, each held-out unit grouped by the rule
+learned without it.
 
 Test (``obseval``): the rules fitted on all the training units are validated on
-the test units with the same permutation test, and the predictors are applied
-to the test units. The acceptance criteria (configs/study.yaml,
-``observability``) are applied by ``obstest``.
+the test units with the same permutation test. The acceptance criteria
+(configs/study.yaml, ``observability``) are applied by ``obstest``.
 """
 
 from __future__ import annotations
@@ -23,11 +21,8 @@ import numpy as np
 
 from . import residuals as RES
 from . import observability as OB
-from . import prognosis as PR
 from . import study as S
 from .data import controlled
-
-OBS_METHODS = ["gbm", "gbm_obs", "mlp", "mlp_obs"]
 
 
 def signal_names(cfg, name):
@@ -48,23 +43,6 @@ def fit_map(cfg, name, units):
                       gate_perm=o.gate_perm)
 
 
-def make_model(cfg, name, method, M, seed):
-    b = S.bench(cfg, name)
-    kind, use_obs = method.split("_")[0], method.endswith("_obs")
-    return PR.BlackBox(M, kind, use_obs, b.half_life, seed)
-
-
-def methods_for(name):
-    return OBS_METHODS if is_real(name) else []
-
-
-def fit_models(cfg, name, train, seed):
-    M, P = fit_map(cfg, name, train)
-    models = {meth: make_model(cfg, name, meth, M, seed).fit(train)
-              for meth in methods_for(name)}
-    return M, P, models
-
-
 def _rule_summary(cfg, name, M, P):
     b = S.bench(cfg, controlled.parse(name)[0] if controlled.is_controlled(name) else name)
     sn = signal_names(cfg, name)
@@ -82,25 +60,21 @@ def _rule_summary(cfg, name, M, P):
 def obs_fit(cfg, name, seed) -> dict:
     units = S.load_units(cfg, name)
     train, _ = S.split(cfg, name, units)
-    M, P, models = fit_models(cfg, name, train, seed)
+    M, P = fit_map(cfg, name, train)
     summary = {"subset": name, "seed": seed, "rules": _rule_summary(cfg, name, M, P)}
-    # nested cross-validation by units
+    # cross-validation by units
     o = cfg.observability
     folds = RES.unit_folds(len(train), cfg.model.folds)
-    per_unit = defaultdict(dict)
     crossP = OB.Prepared([], [], [], [])
     crossG = [[] for _ in M.rules]
     for held in folds:
         inner = [u for i, u in enumerate(train) if i not in set(held)]
         hu = [train[i] for i in held]
-        M_in, _, mods = fit_models(cfg, name, inner, seed)
+        M_in, _ = fit_map(cfg, name, inner)
         Ph = M_in.prepare(hu)
         crossP.r += Ph.r; crossP.D += Ph.D; crossP.Z += Ph.Z; crossP.early += Ph.early
         for j in range(len(M.rules)):
             crossG[j] += M_in.groups(Ph, j)
-        for meth, f in mods.items():
-            for u, p in zip(hu, f.predict(hu)):
-                per_unit[u.unit][meth] = RES.post_mae(p, u.rul, PR._post(u))
     rng = np.random.default_rng(seed)
     cross = []
     for j in range(len(M.rules)):
@@ -113,8 +87,7 @@ def obs_fit(cfg, name, seed) -> dict:
         t["j"] = j
         cross.append(t)
     summary["crossfit"] = cross
-    summary["nested"] = {"per_unit": per_unit}
-    return {"map": M, "models": models, "summary": summary}
+    return {"map": M, "summary": summary}
 
 
 def obs_path(cfg, name, seed, kind="fits", ext="pkl") -> Path:
@@ -156,13 +129,7 @@ def obs_evaluate(cfg, name, seed, fit) -> dict:
         for v in raw:
             v["signal"] = sn[v["j"]]
         out_extra["validation_raw"] = raw
-    # predictors with and without the map
-    records = {u.unit: {"unit": u.unit} for u in test}
-    for mname, f in fit["models"].items():
-        for u, p in zip(test, f.predict(test)):
-            records[u.unit][mname] = {"post_mae": RES.post_mae(p, u.rul, PR._post(u))}
-    return {"subset": name, "seed": seed, "validation": val, "units": list(records.values()),
-            **out_extra}
+    return {"subset": name, "seed": seed, "validation": val, **out_extra}
 
 
 # ---------------------------------------------------------------------------
@@ -186,22 +153,14 @@ def _bh(pvals, q):
     return rej
 
 
-def bootstrap_contrast(data, subsets, a, b, metric, n_boot, rng):
-    """Mean over subsets of the unit mean of metric(a) - metric(b), with a 95% interval."""
-    def subset_mean(s, units):
-        vals = [r[a][metric] - r[b][metric] for u in units for r in data[s][u]
-                if a in r and b in r and np.isfinite(r[a][metric]) and np.isfinite(r[b][metric])]
-        return np.mean(vals) if vals else np.nan
-    point = np.nanmean([subset_mean(s, list(data[s])) for s in subsets])
-    boots = []
-    for _ in range(n_boot):
-        vals = []
-        for s in subsets:
-            ids = list(data[s])
-            draw = [ids[i] for i in rng.integers(0, len(ids), len(ids))]
-            vals.append(subset_mean(s, draw))
-        boots.append(np.nanmean(vals))
-    return float(point), [float(np.nanpercentile(boots, 2.5)), float(np.nanpercentile(boots, 97.5))]
+def gain(s, q):
+    """Gain of weighting over averaging, sum(q s^2) / (sum(q s))^2, from the
+    group sensitivities s and the shares q of periods (equal noise variances)."""
+    if not s or not q or len(s) < 2:
+        return None
+    s, q = np.asarray(s, float), np.asarray(q, float)
+    mu = float(q @ s)
+    return float(q @ s ** 2) / mu ** 2 if abs(mu) > 1e-12 else float("inf")
 
 
 def _cp_upper(k, n, conf=0.95):
@@ -253,7 +212,7 @@ def dev_report(cfg) -> Path:
     pairs = [(r["subset"], r["rules"][t["j"]]["signal"], t["p"], t.get("explained", 0.0))
              for r in real for t in r["crossfit"]]
     rej = _bh([p for _, _, p, _ in pairs], cfg.observability.q)
-    L += ["", "## Public benchmarks: cross-fitted test per signal (BH q = %g over all pairs)" %
+    L += ["", "## Public benchmarks: cross-fitted test per signal (BH q = %g over finite p-values)" %
           cfg.observability.q, "", "| subset | signal | p | explained | BH |", "|---|---|---|---|---|"]
     for (s, sg, p, ex), rr in zip(pairs, rej):
         L.append(f"| {s} | {sg} | {_fmt(p, 3)} | {_fmt(ex)} | {'*' if rr else ''} |")
@@ -264,43 +223,15 @@ def dev_report(cfg) -> Path:
         for rule in r["rules"]:
             L += ["    " + x for x in rule["text"]]
         L.append("")
-    # prognosis
-    L += ["## Prognosis, nested CV (post-onset MAE, unweighted mean over subsets)", ""]
-    allrecs = [r for r in _load(cfg, "fits") if is_real(r["subset"])]
-    for bank, subs in (("C-MAPSS FD002+FD004", ["FD002", "FD004"]),
-                       ("C-MAPSS FD001+FD003", ["FD001", "FD003"]),
-                       ("N-CMAPSS", list(cfg.ncmapss.subsets))):
-        vals = defaultdict(list)
-        for s in subs:
-            per = defaultdict(list)
-            for r in allrecs:
-                if r["subset"] != s:
-                    continue
-                for d in r["nested"]["per_unit"].values():
-                    for m, v in d.items():
-                        if m in OBS_METHODS:
-                            per[m].append(v)
-            for m, v in per.items():
-                vals[m].append(np.nanmean(v))
-        L.append(f"- {bank}: " + ", ".join(f"{m} {_fmt(np.mean(v))}" for m, v in sorted(vals.items())))
     p = cfg.dir("results") / "obs" / "DEVELOPMENT.md"
-    p.write_text("\n".join(L) + "\n", encoding="utf-8")
+    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
     return p
-
-
-def _units_by_subset(recs):
-    data = defaultdict(lambda: defaultdict(list))
-    for r in recs:
-        for u in r["units"]:
-            data[r["subset"]][u["unit"]].append(u)
-    return data
 
 
 def test_report(cfg) -> Path:
     recs = _load(cfg, "test")
     o = cfg.observability
     a = o.alpha
-    rng = np.random.default_rng(2027)
     out = {}
     L = ["# Observability map: test report", "",
          "Criteria fixed from the development report (configs/study.yaml, observability).", ""]
@@ -342,48 +273,25 @@ def test_report(cfg) -> Path:
     L += [f"- pooled: {k}/{n}; lower CP bound {_fmt(_cp_lower(k, n))} <= alpha: **{e1_pass}**", "",
           f"## E2: power (beta = 3, c = {o.snr:g}; validated rules, channels without a rule count as non-rejections)", "",
           f"- {k3}/{n3} rejected ({_fmt(k3 / max(n3, 1))}) >= {o.power_min}: **{e2_pass}**", ""]
-    # Rules on the test units: Benjamini-Hochberg over all (subset, signal) pairs
+    # Rules on the test units: Benjamini-Hochberg over finite p-values
     real = [r for r in seed0 if is_real(r["subset"])]
     pairs = [(r["subset"], t["signal"], t.get("p", np.nan), t.get("explained", np.nan),
-              t.get("s_train"), t.get("s")) for r in real for t in r["validation"]]
+              t.get("s_train"), t.get("s"), gain(t.get("s"), t.get("freq_eval")))
+             for r in real for t in r["validation"]]
     rej = _bh([p[2] for p in pairs], o.q)
     hit = [(s, sg) for (s, sg, *_), rr in zip(pairs, rej) if rr]
     out["rules"] = {"rejected": hit}
     L += ["## Rules on the test units of the public benchmarks (BH q = %g)" % o.q, "",
-          "| subset | signal | p | explained | s train | s test | BH |", "|---|---|---|---|---|---|---|"]
-    for (s, sg, p, ex, st, se), rr in zip(pairs, rej):
+          "| subset | signal | p | explained | s train | s test | G | BH |",
+          "|---|---|---|---|---|---|---|---|"]
+    for (s, sg, p, ex, st, se, g), rr in zip(pairs, rej):
         fs = lambda v: "--" if not v else "/".join(f"{x:+.2f}" for x in v)
-        L.append(f"| {s} | {sg} | {_fmt(p, 4)} | {_fmt(ex)} | {fs(st)} | {fs(se)} | {'*' if rr else ''} |")
-    L += ["", f"Pairs passing BH: {len(hit)} of {len(pairs)}", ""]
-    # P1: the observability layer does not worsen the black boxes
-    data = _units_by_subset(recs)
-    banks = (("C-MAPSS", o.cmapss_subsets), ("N-CMAPSS", list(cfg.ncmapss.subsets)))
-    p1 = {}
-    for kind in ("gbm", "mlp"):
-        for bank, subs in banks:
-            pt, ci = bootstrap_contrast(data, subs, kind, f"{kind}_obs", "post_mae", cfg.bootstrap, rng)
-            p1[f"{kind}|{bank}"] = {"delta": pt, "ci": ci, "pass": bool(ci[0] > -o.delta)}
-    p1_pass = all(v["pass"] for v in p1.values())
-    out["P1"] = {"contrasts": p1, "pass": bool(p1_pass)}
-    L += ["## P1: black box with the observability layer vs black box "
-          "(Delta = MAE(black box) - MAE(with layer))", "",
-          "| contrast | Delta | 95% CI | pass |", "|---|---|---|---|"]
-    for k_, v in p1.items():
-        L.append(f"| {k_} | {_fmt(v['delta'])} | [{_fmt(v['ci'][0])}, {_fmt(v['ci'][1])}] | {v['pass']} |")
-    L += ["", f"Decision P1: **{p1_pass}**", ""]
-    # descriptive: every predictor
-    allm = OBS_METHODS
-    L += ["## Post-onset MAE by subset (mean over seeds and units)", "",
-          "| subset | " + " | ".join(allm) + " |", "|---|" + "---|" * len(allm)]
-    means = {}
-    for s in [x for x in data if is_real(x)]:
-        row = {m: float(np.nanmean([r[m]["post_mae"] for u in data[s] for r in data[s][u] if m in r]))
-               for m in allm}
-        means[s] = row
-        L.append(f"| {s} | " + " | ".join(_fmt(row[m]) for m in allm) + " |")
-    out["means"] = means
+        L.append(f"| {s} | {sg} | {_fmt(p, 4)} | {_fmt(ex)} | {fs(st)} | {fs(se)} | {_fmt(g)} | "
+                 f"{'*' if rr else ''} |")
+    tested = sum(bool(np.isfinite(row[2])) for row in pairs)
+    L += ["", f"Pairs passing BH: {len(hit)} of {tested} tested ({len(pairs)} candidate pairs)", ""]
     d = cfg.dir("results") / "obs"
     (d / "TEST.json").write_text(json.dumps(out, indent=1, default=float))
     p = d / "TEST.md"
-    p.write_text("\n".join(L) + "\n", encoding="utf-8")
+    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
     return p

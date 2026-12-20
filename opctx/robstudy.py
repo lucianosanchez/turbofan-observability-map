@@ -2,8 +2,7 @@
 
 1. Real-noise experiments: the residuals of four real signals, detrended
    within every unit and stratum (known operating condition in C-MAPSS,
-   position within the flight in N-CMAPSS) so that no degradation response is
-   left, plus a synthetic degradation response c s_beta(o) D. They test the
+   position within the flight in N-CMAPSS) to remove the within-stratum linear fit, plus a synthetic degradation response c s_beta(o) D. They test the
    calibration (beta = 0) and the power (beta = 3) of the rules with the serial
    and contextual structure of the real residuals.
 2. Comparison with a varying-coefficient tree fitted directly (no latent
@@ -12,7 +11,6 @@
    speeds / sqrt(theta), fuel flow / (delta sqrt(theta))).
 4. Validation of the rules with other shapes of the degradation level (D^0.5,
    D^2).
-5. A one-dimensional convolutional network, with and without the map.
 Development (``robfit``) uses the training units only; test (``robeval``)
 applies the criteria of configs/study.yaml (robustness) through ``robtest``.
 """
@@ -30,7 +28,6 @@ import numpy as np
 from . import residuals as RES
 from . import observability as OB
 from . import obsstudy as OS
-from . import prognosis as PR
 from . import study as S
 from .data import controlled
 from .residuals import degradation_level
@@ -58,9 +55,8 @@ def real_names(cfg):
 
 def tasks(cfg):
     out = []
-    for seed in cfg.seeds:
-        for n in real_names(cfg):
-            out.append((n, seed))
+    for n in real_names(cfg):
+        out.append((n, cfg.seeds[0]))
     for n in rn_names(cfg):
         out.append((n, cfg.seeds[0]))
     return out
@@ -261,22 +257,6 @@ def rob_fit(cfg, name, seed):
             out[f"crossfit_{variant}"] = cross
             out[f"rules_{variant}"] = [OB.rule_lines(M, j, S.bench(cfg, name).op_vars, sn[j])
                                        for j in range(len(M.rules))]
-    # convolutional network, with and without the map
-    M, _ = OS.fit_map(cfg, name, train)
-    folds = RES.unit_folds(len(train), cfg.model.folds)
-    fold_maps = [OS.fit_map(cfg, name, [u for i, u in enumerate(train) if i not in set(h)])[0]
-                 for h in folds]
-    b = S.bench(cfg, name)
-    per_unit = defaultdict(dict)
-    for meth, use in (("cnn", False), ("cnn_obs", True)):
-        obj[meth] = PR.ConvNet(M, use, b.half_life, seed).fit(train)
-        for held, Mf in zip(folds, fold_maps):
-            tr = [u for i, u in enumerate(train) if i not in set(held)]
-            f = PR.ConvNet(Mf, use, b.half_life, seed).fit(tr)
-            for i, pr in zip(held, f.predict([train[i] for i in held])):
-                u = train[i]
-                per_unit[u.unit][meth] = RES.post_mae(pr, u.rul, PR._post(u))
-    out["nested"] = {"per_unit": per_unit}
     return {"models": obj, "summary": out}
 
 
@@ -324,11 +304,6 @@ def rob_evaluate(cfg, name, seed, fit):
         for k in [x for x in out if x.startswith("validation_")]:
             for v in out[k]:
                 v["signal"] = sn[v["j"]]
-    records = {u.unit: {"unit": u.unit} for u in test}
-    for meth in ("cnn", "cnn_obs"):
-        for u, p in zip(test, fit["models"][meth].predict(test)):
-            records[u.unit][meth] = {"post_mae": RES.post_mae(p, u.rul, PR._post(u))}
-    out["units"] = list(records.values())
     return out
 
 
@@ -380,27 +355,12 @@ def dev_report(cfg):
             sig = [(t["signal"], round(t["p"], 3), round(t.get("explained", 0), 2))
                    for t in r[f"crossfit_{v}"] if t.get("rule")]
             L.append(f"- {r['subset']} {v}: {sig}")
-    L += ["", "## Convolutional network, nested CV (post-onset MAE)", ""]
-    for bank, subs in (("FD002+FD004", ["FD002", "FD004"]), ("FD001+FD003", ["FD001", "FD003"]),
-                       ("N-CMAPSS", list(cfg.ncmapss.subsets))):
-        vals = defaultdict(list)
-        for s in subs:
-            per = defaultdict(list)
-            for r in recs:
-                if r["subset"] == s and "nested" in r:
-                    for d in r["nested"]["per_unit"].values():
-                        for m, x in d.items():
-                            per[m].append(x)
-            for m, x in per.items():
-                vals[m].append(np.nanmean(x))
-        L.append(f"- {bank}: " + ", ".join(f"{m} {np.mean(x):.2f}" for m, x in sorted(vals.items())))
     p = cfg.dir("results") / "rob" / "DEVELOPMENT.md"
-    p.write_text("\n".join(L) + "\n", encoding="utf-8")
+    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
     return p
 
 
 def test_report(cfg):
-    bootstrap_contrast = OS.bootstrap_contrast
     recs = _load(cfg, "test")
     R = cfg.robustness
     a = cfg.observability.alpha
@@ -446,30 +406,19 @@ def test_report(cfg):
     # public benchmarks: direct tree, corrected parameters, other shapes of D
     real = [r for r in recs if not is_rn(r["subset"]) and r["seed"] == cfg.seeds[0]]
     for key in ("direct", "corrected", "D05", "D2"):
-        pairs = [(r["subset"], t["signal"], t.get("p", np.nan), t.get("explained", np.nan))
+        pairs = [(r["subset"], t["signal"], t.get("p", np.nan), t.get("explained", np.nan),
+                  t.get("s"), OS.gain(t.get("s"), t.get("freq_eval")))
                  for r in real for t in r.get(f"validation_{key}", [])]
         rej = OS._bh([p[2] for p in pairs], cfg.observability.q)
-        hits = [(s, sg, round(p, 4), round(ex, 3)) for (s, sg, p, ex), rr in zip(pairs, rej) if rr]
+        hits = [(s, sg, round(p, 4), round(ex, 3), [round(x, 2) for x in sl], round(g, 2))
+                for (s, sg, p, ex, sl, g), rr in zip(pairs, rej) if rr]
         out[key] = hits
-        L += [f"## {key}: pairs rejected after BH: {len(hits)}", ""] + [f"- {h}" for h in hits] + [""]
-    # convolutional network
-    data = OS._units_by_subset([r for r in recs if not is_rn(r["subset"])])
-    rng = np.random.default_rng(2028)
-    p2 = {}
-    for bank, subs in (("C-MAPSS", cfg.observability.cmapss_subsets), ("N-CMAPSS", list(cfg.ncmapss.subsets))):
-        pt, ci = bootstrap_contrast(data, subs, "cnn", "cnn_obs", "post_mae", cfg.bootstrap, rng)
-        p2[bank] = {"delta": pt, "ci": ci, "pass": bool(ci[0] > -cfg.observability.delta)}
-    out["P2"] = p2
-    L += ["## P2: convolutional network with the map vs without (Delta = MAE(cnn) - MAE(cnn_obs))", ""]
-    for k, v in p2.items():
-        L.append(f"- {k}: {v['delta']:.2f} [{v['ci'][0]:.2f}, {v['ci'][1]:.2f}] pass {v['pass']}")
-    L += ["", "## Post-onset MAE of the convolutional network by subset", ""]
-    for s in sorted(data):
-        row = {m: np.nanmean([r[m]["post_mae"] for u in data[s] for r in data[s][u] if m in r])
-               for m in ("cnn", "cnn_obs")}
-        L.append(f"- {s}: cnn {row['cnn']:.2f}, cnn_obs {row['cnn_obs']:.2f}")
+        L += [f"## {key}: pairs passing BH: {len(hits)}", "",
+              "| subset | signal | p | explained | s test | G |", "|---|---|---|---|---|---|"]
+        L += [f"| {s} | {sg} | {p:.4f} | {ex:.3f} | " + "/".join(f"{x:+.2f}" for x in sl) + f" | {g:.2f} |"
+              for s, sg, p, ex, sl, g in hits] + [""]
     d = cfg.dir("results") / "rob"
     (d / "TEST.json").write_text(json.dumps(out, indent=1, default=float))
     p = d / "TEST.md"
-    p.write_text("\n".join(L) + "\n", encoding="utf-8")
+    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
     return p

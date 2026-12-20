@@ -23,7 +23,7 @@ Cross-fitted permutation test: every held-out unit is grouped by the rule learne
 | N-CMAPSS | 2 | 2 | 36/36 | 1.00 | [0.92, 1.00] |
 | N-CMAPSS | 2 | 3 | 36/36 | 1.00 | [0.92, 1.00] |
 
-## Public benchmarks: cross-fitted test per signal (BH q = 0.05 over all pairs)
+## Public benchmarks: cross-fitted test per signal (BH q = 0.05 over finite p-values)
 
 | subset | signal | p | explained | BH |
 |---|---|---|---|---|
@@ -321,9 +321,3 @@ Pairs rejected after BH: 16 of 104
     phi:
       sensitivity +1.30 (55% of periods) if (op1 > 22.5)
       sensitivity +2.80 (45% of periods) if (op1 <= 22.5)
-
-## Prognosis, nested CV (post-onset MAE, unweighted mean over subsets)
-
-- C-MAPSS FD002+FD004: gbm 13.19, gbm_obs 12.92, mlp 13.42, mlp_obs 13.06
-- C-MAPSS FD001+FD003: gbm 11.70, gbm_obs 11.82, mlp 12.08, mlp_obs 12.27
-- N-CMAPSS: gbm 5.80, gbm_obs 5.79, mlp 8.14, mlp_obs 8.09

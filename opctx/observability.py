@@ -8,13 +8,13 @@ to synthesize the class from what is observable: its leaves, merged into the
 predicted classes, are the readable rule ("in this region of the flight
 envelope signal j responds to degradation with sensitivity a; elsewhere, b").
 
-The rule is validated on units that were not used to build it, with a
+The rule is evaluated on units that were not used to build it, with a
 studentized statistic for the difference between the group sensitivities,
 calibrated by permuting the group labels among the periods of each unit.
 
-The group sensitivities also define the minimum-variance linear estimate of
-the degradation level from every period (weights proportional to the
-sensitivity of the period's group), which feeds the prognostic head.
+The optional drift weights each deviation by its signed training slope
+divided by its early variance. The minimum-variance result assumes a common
+degradation level, known sensitivities and conditionally uncorrelated errors.
 """
 
 from __future__ import annotations

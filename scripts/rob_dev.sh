@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Robustness analyses, development: real-noise experiments, direct varying-coefficient
-# trees, corrected parameters and the convolutional network on the training units,
-# with cross-fitted tests and nested errors; writes results/rob/DEVELOPMENT.md.
-# The test units are not read.
+# trees and corrected parameters on the training units, with cross-fitted tests;
+# writes results/rob/DEVELOPMENT.md.
+# Rules are fitted on training units.
 #
 # Usage: bash scripts/rob_dev.sh [CONFIG] [JOBS] [resume]
 set -euo pipefail

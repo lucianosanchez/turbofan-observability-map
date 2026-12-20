@@ -12,7 +12,5 @@ __pycache__/
 .pytest_cache/
 # macOS
 .DS_Store
-# local archive, not published
-reports/first-run/
-# code not used by the article, kept locally
-local-archive/
+# files set aside for deletion, not published
+_to_delete/

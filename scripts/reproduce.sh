@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Whole study: data preparation, observability map and predictors (development,
-# then test), robustness analyses (development, then test), the null simulation
+# Whole study: data preparation, observability map (development, then test),
+# robustness analyses (development, then test), the null simulation
 # of the external test, and the figures of the article. The acceptance criteria
 # are those fixed in configs/study.yaml.
 #
@@ -16,3 +16,5 @@ bash scripts/rob_dev.sh   "${CONFIG}" "${JOBS}"
 bash scripts/rob_test.sh  "${CONFIG}" "${JOBS}"
 bash scripts/calibration.sh "${CONFIG}" "${JOBS}"
 "${PYTHON:-python}" scripts/figures.py --config "${CONFIG}"
+# Fixed illustration for the paper examples.
+"${PYTHON:-python}" scripts/fig_dilution.py --output results/figures/fig-dilution.pdf

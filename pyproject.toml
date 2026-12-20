@@ -21,7 +21,6 @@ dependencies = [
     "h5py>=3.8",
     "pyyaml>=6.0",
     "matplotlib>=3.7",
-    "torch>=2.0",
 ]
 
 [project.optional-dependencies]

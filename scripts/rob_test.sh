@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Robustness analyses, test: evaluate the real-noise experiments, the direct trees,
-# the corrected maps, other shapes of D and the convolutional network on the test
-# units, and apply the criteria of configs/study.yaml (robustness): results/rob/TEST.md.
+# the corrected maps and other shapes of D on the test units, and apply the criteria of configs/study.yaml (robustness): results/rob/TEST.md.
 # Run it only after those criteria are fixed. Requires results/obs/fits.
 #
 # Usage: bash scripts/rob_test.sh [CONFIG] [JOBS]
