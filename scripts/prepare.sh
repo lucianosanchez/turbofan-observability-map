@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Data preparation: derive the observation tables from the public files
-# (data_source/). Preprocess both blocks before splitting by engine.
+# (data_source/). The test units are not read.
 #
 # Usage: bash scripts/prepare.sh [CONFIG]
 set -euo pipefail

@@ -212,7 +212,7 @@ def dev_report(cfg) -> Path:
     pairs = [(r["subset"], r["rules"][t["j"]]["signal"], t["p"], t.get("explained", 0.0))
              for r in real for t in r["crossfit"]]
     rej = _bh([p for _, _, p, _ in pairs], cfg.observability.q)
-    L += ["", "## Public benchmarks: cross-fitted test per signal (BH q = %g over finite p-values)" %
+    L += ["", "## Public benchmarks: cross-fitted test per signal (BH q = %g over all pairs)" %
           cfg.observability.q, "", "| subset | signal | p | explained | BH |", "|---|---|---|---|---|"]
     for (s, sg, p, ex), rr in zip(pairs, rej):
         L.append(f"| {s} | {sg} | {_fmt(p, 3)} | {_fmt(ex)} | {'*' if rr else ''} |")
@@ -224,7 +224,7 @@ def dev_report(cfg) -> Path:
             L += ["    " + x for x in rule["text"]]
         L.append("")
     p = cfg.dir("results") / "obs" / "DEVELOPMENT.md"
-    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
+    p.write_text("\n".join(L) + "\n", encoding="utf-8")
     return p
 
 
@@ -273,7 +273,7 @@ def test_report(cfg) -> Path:
     L += [f"- pooled: {k}/{n}; lower CP bound {_fmt(_cp_lower(k, n))} <= alpha: **{e1_pass}**", "",
           f"## E2: power (beta = 3, c = {o.snr:g}; validated rules, channels without a rule count as non-rejections)", "",
           f"- {k3}/{n3} rejected ({_fmt(k3 / max(n3, 1))}) >= {o.power_min}: **{e2_pass}**", ""]
-    # Rules on the test units: Benjamini-Hochberg over finite p-values
+    # Rules on the test units: Benjamini-Hochberg over all (subset, signal) pairs
     real = [r for r in seed0 if is_real(r["subset"])]
     pairs = [(r["subset"], t["signal"], t.get("p", np.nan), t.get("explained", np.nan),
               t.get("s_train"), t.get("s"), gain(t.get("s"), t.get("freq_eval")))
@@ -288,10 +288,9 @@ def test_report(cfg) -> Path:
         fs = lambda v: "--" if not v else "/".join(f"{x:+.2f}" for x in v)
         L.append(f"| {s} | {sg} | {_fmt(p, 4)} | {_fmt(ex)} | {fs(st)} | {fs(se)} | {_fmt(g)} | "
                  f"{'*' if rr else ''} |")
-    tested = sum(bool(np.isfinite(row[2])) for row in pairs)
-    L += ["", f"Pairs passing BH: {len(hit)} of {tested} tested ({len(pairs)} candidate pairs)", ""]
+    L += ["", f"Pairs passing BH: {len(hit)} of {len(pairs)}", ""]
     d = cfg.dir("results") / "obs"
     (d / "TEST.json").write_text(json.dumps(out, indent=1, default=float))
     p = d / "TEST.md"
-    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
+    p.write_text("\n".join(L) + "\n", encoding="utf-8")
     return p

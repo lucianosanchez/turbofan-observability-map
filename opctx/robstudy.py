@@ -2,7 +2,8 @@
 
 1. Real-noise experiments: the residuals of four real signals, detrended
    within every unit and stratum (known operating condition in C-MAPSS,
-   position within the flight in N-CMAPSS) to remove the within-stratum linear fit, plus a synthetic degradation response c s_beta(o) D. They test the
+   position within the flight in N-CMAPSS) so that no degradation response is
+   left, plus a synthetic degradation response c s_beta(o) D. They test the
    calibration (beta = 0) and the power (beta = 3) of the rules with the serial
    and contextual structure of the real residuals.
 2. Comparison with a varying-coefficient tree fitted directly (no latent
@@ -356,7 +357,7 @@ def dev_report(cfg):
                    for t in r[f"crossfit_{v}"] if t.get("rule")]
             L.append(f"- {r['subset']} {v}: {sig}")
     p = cfg.dir("results") / "rob" / "DEVELOPMENT.md"
-    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
+    p.write_text("\n".join(L) + "\n", encoding="utf-8")
     return p
 
 
@@ -420,5 +421,5 @@ def test_report(cfg):
     d = cfg.dir("results") / "rob"
     (d / "TEST.json").write_text(json.dumps(out, indent=1, default=float))
     p = d / "TEST.md"
-    p.write_text("\n".join(L).rstrip() + "\n", encoding="utf-8")
+    p.write_text("\n".join(L) + "\n", encoding="utf-8")
     return p

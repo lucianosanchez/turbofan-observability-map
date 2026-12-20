@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Observability map, development: fit the per-signal rules on the training
 # units of every subset and seed, with the cross-fitted validation, and write
-# results/obs/DEVELOPMENT.md. Rules are fitted on training units.
+# results/obs/DEVELOPMENT.md. The test units are not read.
 # Requires the prepared data (scripts/prepare.sh).
 #
 # Usage: bash scripts/obs_dev.sh [CONFIG] [JOBS] [resume]

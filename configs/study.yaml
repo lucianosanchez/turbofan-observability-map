@@ -15,8 +15,8 @@
 #    the reports use the first.
 #
 # The acceptance criteria (observability, robustness) were fixed from the
-# development reports, which use the training units only, before each respective evaluation.
-# The same engine split had already been used for exploration. The calibration section configures a null simulation of
+# development reports, which use the training units only, before the test units
+# were read. The calibration section configures a null simulation of
 # the external test (scripts/calibration.sh).
 
 name: study

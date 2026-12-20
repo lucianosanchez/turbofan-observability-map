@@ -23,7 +23,7 @@ Cross-fitted permutation test: every held-out unit is grouped by the rule learne
 | N-CMAPSS | 2 | 2 | 36/36 | 1.00 | [0.92, 1.00] |
 | N-CMAPSS | 2 | 3 | 36/36 | 1.00 | [0.92, 1.00] |
 
-## Public benchmarks: cross-fitted test per signal (BH q = 0.05 over finite p-values)
+## Public benchmarks: cross-fitted test per signal (BH q = 0.05 over all pairs)
 
 | subset | signal | p | explained | BH |
 |---|---|---|---|---|
@@ -321,3 +321,4 @@ Pairs rejected after BH: 16 of 104
     phi:
       sensitivity +1.30 (55% of periods) if (op1 > 22.5)
       sensitivity +2.80 (45% of periods) if (op1 <= 22.5)
+

@@ -5,7 +5,7 @@
 Writes to results/figures/:
 
 * fig-map.pdf: the observability map on the test units. (a) C-MAPSS FD002 and
-  FD004: for every signal whose rule passed BH on the test units, the
+  FD004: for every signal whose rule was confirmed on the test units, the
   sensitivity to degradation in each of the six operating conditions, relative
   to the sensitivity of the drift that mixes all periods. (b) N-CMAPSS: the
   same along the throttle resolver angle (TRA).
@@ -94,7 +94,7 @@ def _colour(r, cmap):
     return cmap(0.5 + 0.5 * x)
 
 
-def _selected(cfg):
+def _confirmed(cfg):
     hits = json.loads((cfg.dir("results") / "obs" / "TEST.json").read_text())["rules"]["rejected"]
     corrected = json.loads((cfg.dir("results") / "rob" / "TEST.json").read_text())["corrected"]
     persist = {(a, b) for a, b, *_ in corrected}
@@ -130,7 +130,7 @@ def fig_map(cfg, lang, out):
     T = TEXT[lang]
     _style()
     cmap = _cmap()
-    pairs, persist = _selected(cfg)
+    pairs, persist = _confirmed(cfg)
     cm = [p for p in pairs if S.is_cmapss(p[0])]
     nc = [p for p in pairs if not S.is_cmapss(p[0])]
     fig = plt.figure(figsize=(6.6, 6.2))

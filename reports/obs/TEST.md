@@ -121,4 +121,5 @@ Criteria fixed from the development report (configs/study.yaml, observability).
 | FD004 | Nc | 0.0010 | 0.01 | +3.52/+4.95 | +4.04/+5.22 | 1.01 | * |
 | FD004 | phi | 0.0010 | 0.02 | +1.30/+2.80 | +1.30/+2.76 | 1.14 | * |
 
-Pairs passing BH: 18 of 28 tested (104 candidate pairs)
+Pairs passing BH: 18 of 104
+

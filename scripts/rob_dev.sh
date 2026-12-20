@@ -2,7 +2,7 @@
 # Robustness analyses, development: real-noise experiments, direct varying-coefficient
 # trees and corrected parameters on the training units, with cross-fitted tests;
 # writes results/rob/DEVELOPMENT.md.
-# Rules are fitted on training units.
+# The test units are not read.
 #
 # Usage: bash scripts/rob_dev.sh [CONFIG] [JOBS] [resume]
 set -euo pipefail

@@ -16,5 +16,3 @@ bash scripts/rob_dev.sh   "${CONFIG}" "${JOBS}"
 bash scripts/rob_test.sh  "${CONFIG}" "${JOBS}"
 bash scripts/calibration.sh "${CONFIG}" "${JOBS}"
 "${PYTHON:-python}" scripts/figures.py --config "${CONFIG}"
-# Fixed illustration for the paper examples.
-"${PYTHON:-python}" scripts/fig_dilution.py --output results/figures/fig-dilution.pdf
